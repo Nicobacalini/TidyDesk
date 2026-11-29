@@ -1,0 +1,22 @@
+import buscadorArchivo.BuscadorLocalTest;
+import motor.ValidadorRutaTest;
+import soporte.Pruebas;
+
+/** Punto de entrada de la suite automatizada de TidyDesk. */
+public final class EjecutorPruebas {
+
+    private EjecutorPruebas() {
+    }
+
+    public static void main(String[] args) {
+        ValidadorRutaTest.ejecutarTodas();
+        BuscadorLocalTest.ejecutarTodas();
+
+        System.out.println();
+        System.out.printf("Resumen: %d ejecutadas, %d fallidas.%n",
+                Pruebas.totalEjecutadas(), Pruebas.totalFallidas());
+        if (Pruebas.totalFallidas() > 0) {
+            System.exit(1);
+        }
+    }
+}
