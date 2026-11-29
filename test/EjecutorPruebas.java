@@ -1,4 +1,5 @@
 import buscadorArchivo.BuscadorLocalTest;
+import motor.HiloExploradorBaseTest;
 import motor.ValidadorRutaTest;
 import soporte.Pruebas;
 
@@ -10,6 +11,7 @@ public final class EjecutorPruebas {
 
     public static void main(String[] args) {
         ValidadorRutaTest.ejecutarTodas();
+        HiloExploradorBaseTest.ejecutarTodas();
         BuscadorLocalTest.ejecutarTodas();
 
         System.out.println();

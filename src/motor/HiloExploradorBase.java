@@ -46,8 +46,28 @@ public abstract class HiloExploradorBase implements Runnable {
         this.colaLocal = supervisor.obtenerColaLocal(this.indiceCola);
     }
 
-    // Procesa cada archivo regular encontrado durante el recorrido.
-    protected abstract void procesarArchivo(Path archivo);
+    /** Procesa cada archivo regular encontrado durante el recorrido. */
+    protected void procesarArchivo(Path archivo) {
+    }
+
+    /** Determina si un subdirectorio debe apilarse para exploracion. */
+    protected boolean debeExplorarDirectorio(Path directorio) {
+        return true;
+    }
+
+    /** Procesa cada archivo regular junto con sus atributos ya leidos. */
+    protected void procesarArchivo(Path archivo, BasicFileAttributes attrs) {
+        procesarArchivo(archivo);
+    }
+
+    /** Hook opcional para inspeccionar enlaces simbolicos sin seguirlos. */
+    protected void procesarEnlaceSimbolico(Path enlace, BasicFileAttributes attrs) {
+    }
+
+    /** Hook invocado al completar normalmente el recorrido de un directorio. */
+    protected void alFinalizarDirectorio(
+            Path directorio, int subdirectoriosApilados, int archivosRegulares, int entradasOmitidas) {
+    }
 
     private boolean esRutaExcluida(Path ruta) {
         if (ES_LINUX) {
@@ -71,6 +91,10 @@ public abstract class HiloExploradorBase implements Runnable {
         }
 
         boolean avisado = false;
+        int subdirectoriosApilados = 0;
+        int archivosRegulares = 0;
+        int entradasOmitidas = 0;
+        boolean completadoNormalmente = false;
 
         try (DirectoryStream<Path> flujo = Files.newDirectoryStream(dir)) {
             for (Path entrada : flujo) {
@@ -83,18 +107,27 @@ public abstract class HiloExploradorBase implements Runnable {
                 try {
                     attrs = Files.readAttributes(entrada, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                 } catch (IOException | SecurityException ignorada) {
+                    entradasOmitidas++;
+                    continue;
+                }
+
+                if (attrs.isSymbolicLink()) {
+                    entradasOmitidas++;
+                    procesarEnlaceSimbolico(entrada, attrs);
                     continue;
                 }
 
                 // isOther() cubre NTFS junctions/reparse points en Windows y archivos
                 // especiales en POSIX
-                if (attrs.isSymbolicLink() || attrs.isOther()) {
+                if (attrs.isOther()) {
+                    entradasOmitidas++;
                     continue;
                 }
 
                 if (attrs.isDirectory()) {
-                    if (!esRutaExcluida(entrada)) {
+                    if (!esRutaExcluida(entrada) && debeExplorarDirectorio(entrada)) {
                         colaLocal.push(entrada);
+                        subdirectoriosApilados++;
 
                         // Despierta solo con >= 2 carpetas (peekFirst != peekLast evita size() O(N))
                         if (!avisado && supervisor.hayHilosSinTrabajo()
@@ -102,14 +135,22 @@ public abstract class HiloExploradorBase implements Runnable {
                             supervisor.despertarHilosSinTrabajo();
                             avisado = true;
                         }
+                    } else {
+                        entradasOmitidas++;
                     }
                 } else if (attrs.isRegularFile()) {
-                    procesarArchivo(entrada);
+                    archivosRegulares++;
+                    procesarArchivo(entrada, attrs);
                 }
             }
+            completadoNormalmente = true;
         } catch (IOException | DirectoryIteratorException | SecurityException excepcion) {
             // permisos denegados o errores de E/S, registra la carpeta sin detener el hilo
             supervisor.registrarCarpetaInaccesible();
+        }
+
+        if (completadoNormalmente) {
+            alFinalizarDirectorio(dir, subdirectoriosApilados, archivosRegulares, entradasOmitidas);
         }
 
         if (!avisado && supervisor.hayHilosSinTrabajo() && colaLocal.peekFirst() != colaLocal.peekLast()) {
