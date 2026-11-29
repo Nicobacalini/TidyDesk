@@ -68,6 +68,16 @@ public final class HiloRecolectorTamano extends HiloExploradorBase {
      * unicamente tamanos con al menos 2 rutas candidatas.
      */
     public static Map<Long, List<Path>> fusionarCandidatos(List<HiloRecolectorTamano> trabajadores) {
+        return fusionarCandidatos(trabajadores, null);
+    }
+
+    /**
+     * Fusiona los mapas locales tras el join(), deduplica hard links POSIX y,
+     * unicamente sobre los grupos con tamano repetido, descarta placeholders en la
+     * nube de Windows para mantener cero syscalls extra en archivos de tamano unico.
+     */
+    public static Map<Long, List<Path>> fusionarCandidatos(
+            List<HiloRecolectorTamano> trabajadores, FiltroExclusiones filtro) {
         Map<Long, List<Path>> agrupados = new HashMap<>();
         Set<Object> fileKeysVistas = new HashSet<>();
 
@@ -84,7 +94,16 @@ public final class HiloRecolectorTamano extends HiloExploradorBase {
             }
         }
 
-        agrupados.entrySet().removeIf(entrada -> entrada.getValue().size() < 2);
+        agrupados.entrySet().removeIf(entrada -> {
+            List<Path> rutas = entrada.getValue();
+            if (rutas.size() < 2) {
+                return true;
+            }
+            if (filtro != null) {
+                rutas.removeIf(filtro::esPlaceholderNube);
+            }
+            return rutas.size() < 2;
+        });
         return agrupados;
     }
 }

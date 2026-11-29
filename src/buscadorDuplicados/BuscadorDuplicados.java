@@ -65,7 +65,7 @@ public final class BuscadorDuplicados {
                     true);
         }
 
-        Map<Long, List<Path>> candidatosEtapa1 = HiloRecolectorTamano.fusionarCandidatos(trabajadores);
+        Map<Long, List<Path>> candidatosEtapa1 = HiloRecolectorTamano.fusionarCandidatos(trabajadores, filtro);
         return ejecutarDesdeCandidatos(
                 config, candidatosEtapa1, archivosEscaneados, carpetasInaccesibles, tiempoInicio);
     }

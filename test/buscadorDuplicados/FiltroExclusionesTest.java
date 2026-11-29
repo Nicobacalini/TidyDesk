@@ -86,9 +86,87 @@ public final class FiltroExclusionesTest {
                         "Debe descartar .crdownload");
                 Pruebas.afirmar(!filtro.esArchivoExcluido(valido, leerAttrs(valido)),
                         "No debe descartar archivos normales con contenido");
+
+                Path libreOfficeLock = Files.writeString(temp.resolve(".~lock.planilla.xlsx#"), "x");
+                Path appleDouble = Files.writeString(temp.resolve("._foto.jpg"), "x");
+                Path vimSwap = Files.writeString(temp.resolve("codigo.java.swp"), "x");
+                Path descargaParcial = Files.writeString(temp.resolve("iso.opdownload"), "x");
+                Pruebas.afirmar(filtro.esArchivoExcluido(libreOfficeLock, leerAttrs(libreOfficeLock)),
+                        "Debe descartar locks de LibreOffice");
+                Pruebas.afirmar(filtro.esArchivoExcluido(appleDouble, leerAttrs(appleDouble)),
+                        "Debe descartar recursos AppleDouble ._*");
+                Pruebas.afirmar(filtro.esArchivoExcluido(vimSwap, leerAttrs(vimSwap)),
+                        "Debe descartar swaps de Vim .swp");
+                Pruebas.afirmar(filtro.esArchivoExcluido(descargaParcial, leerAttrs(descargaParcial)),
+                        "Debe descartar descargas incompletas .opdownload");
             } finally {
                 Pruebas.borrarRecursivo(temp);
             }
+        });
+
+        Pruebas.caso("poda dotfiles directos de user.home, go/pkg, AppData completo, bundles y caches de navegador",
+                () -> {
+                    Path fakeHome = Files.createTempDirectory("tidydesk-filtro-xplat-").toAbsolutePath().normalize();
+                    try {
+                        FiltroExclusiones filtro = new FiltroExclusiones(1L, true, Optional.of(fakeHome));
+
+                        // Dotfiles directos de user.home (.var, .config, .local, .platformio, .nvm, etc.)
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(".var")),
+                                "Debe podar ~/.var (Flatpak)");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(".config")),
+                                "Debe podar ~/.config");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(".local")),
+                                "Debe podar ~/.local");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(".platformio")),
+                                "Debe podar ~/.platformio");
+
+                        // Rutas sin punto bajo user.home
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(Path.of("go", "pkg"))),
+                                "Debe podar ~/go/pkg");
+                        Pruebas.afirmar(!filtro.esCarpetaExcluida(fakeHome.resolve(Path.of("go", "src"))),
+                                "No debe podar ~/go/src");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve("AppData")),
+                                "Debe podar ~/AppData completo");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve("Library")),
+                                "Debe podar ~/Library en macOS");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve("snap")),
+                                "Debe podar ~/snap");
+
+                        // Subrutas protegidas incluso si se explora dentro de ~/.local
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(Path.of(".local", "share", "flatpak"))),
+                                "Debe podar ~/.local/share/flatpak");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(Path.of(".local", "share", "containers"))),
+                                "Debe podar ~/.local/share/containers");
+
+                        // Bundles y caches internos de Chromium/Electron en cualquier ruta
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(Path.of("Descargas", "MiApp.app"))),
+                                "Debe podar paquetes .app");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(Path.of("portable", "IndexedDB"))),
+                                "Debe podar carpetas IndexedDB");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(fakeHome.resolve(Path.of("portable", "GPUCache"))),
+                                "Debe podar carpetas GPUCache");
+
+                        // Rutas de raiz del sistema cuando se escanea el disco completo
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(Path.of("/timeshift")),
+                                "Debe podar /timeshift");
+                        Pruebas.afirmar(filtro.esCarpetaExcluida(Path.of("/var/lib/docker")),
+                                "Debe podar /var/lib/docker");
+                    } finally {
+                        Pruebas.borrarRecursivo(fakeHome);
+                    }
+                });
+
+        Pruebas.caso("detecta bits DOS de placeholders en la nube de Windows sin falsos positivos", () -> {
+            Pruebas.afirmar(FiltroExclusiones.tieneAtributosPlaceholderNube(0x1000),
+                    "Debe detectar FILE_ATTRIBUTE_OFFLINE (0x1000)");
+            Pruebas.afirmar(FiltroExclusiones.tieneAtributosPlaceholderNube(0x40000),
+                    "Debe detectar FILE_ATTRIBUTE_RECALL_ON_OPEN (0x40000)");
+            Pruebas.afirmar(FiltroExclusiones.tieneAtributosPlaceholderNube(0x100000),
+                    "Debe detectar FILE_ATTRIBUTE_UNPINNED (0x100000)");
+            Pruebas.afirmar(FiltroExclusiones.tieneAtributosPlaceholderNube(0x400000),
+                    "Debe detectar FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS (0x400000)");
+            Pruebas.afirmar(!FiltroExclusiones.tieneAtributosPlaceholderNube(0x20),
+                    "No debe marcar un archivo local normal FILE_ATTRIBUTE_ARCHIVE (0x20)");
         });
     }
 
