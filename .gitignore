@@ -5,3 +5,5 @@ docs/09_plan_limpiador_entornos_dev.md
 docs/10_plan_cazador_residuos_huerfanos.md
 docs/11_plan_diagnostico_integral.md
 build/
+bin/
+odd/

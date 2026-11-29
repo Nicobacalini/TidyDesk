@@ -22,6 +22,8 @@ import motor.ValidadorRuta;
 /** Menu interactivo por consola para configurar y lanzar busquedas. */
 public class Menu {
 
+    static final int MAX_GRUPOS_MOSTRADOS = 50;
+
     private final BuscadorLocal buscador;
     private final BuscadorDuplicados buscadorDuplicados;
 
@@ -83,10 +85,10 @@ public class Menu {
         if (bytes < 1024L) {
             return bytes + " B";
         }
-        double valor = bytes;
+        double valor = bytes / 1024.0;
         String[] unidades = {"KB", "MB", "GB", "TB"};
-        int indice = -1;
-        while (valor >= 1024.0 && indice < unidades.length - 1) {
+        int indice = 0;
+        while (Math.round(valor * 100.0) >= 102400L && indice < unidades.length - 1) {
             valor /= 1024.0;
             indice++;
         }
@@ -148,16 +150,29 @@ public class Menu {
     }
 
     private void mostrarResultadosDuplicados(ResultadoDuplicados resultado) {
-        int indice = 1;
-        for (GrupoDuplicados grupo : resultado.grupos()) {
-            System.out.printf("%n[Grupo %d] %d copias | %s c/u | recuperable: %s | SHA-256: %s%n",
-                    indice++,
-                    grupo.rutas().size(),
-                    formatearBytes(grupo.tamanoBytes()),
-                    formatearBytes(grupo.espacioRecuperableBytes()),
-                    grupo.hashSha256Hex());
-            for (Path ruta : grupo.rutas()) {
-                System.out.printf("  - %s%n", ruta);
+        int totalGrupos = resultado.grupos().size();
+        if (!resultado.abortado() && totalGrupos == 0) {
+            System.out.println();
+            System.out.println("No se encontraron archivos duplicados.");
+        } else {
+            int limite = Math.min(totalGrupos, MAX_GRUPOS_MOSTRADOS);
+            for (int i = 0; i < limite; i++) {
+                GrupoDuplicados grupo = resultado.grupos().get(i);
+                System.out.printf("%n[Grupo %d] %d copias | %s c/u | recuperable: %s | SHA-256: %s%n",
+                        i + 1,
+                        grupo.rutas().size(),
+                        formatearBytes(grupo.tamanoBytes()),
+                        formatearBytes(grupo.espacioRecuperableBytes()),
+                        grupo.hashSha256Hex());
+                for (Path ruta : grupo.rutas()) {
+                    System.out.printf("  - %s%n", ruta);
+                }
+            }
+            if (totalGrupos > limite) {
+                System.out.printf(
+                        "%n... y %d grupos adicionales omitidos en pantalla (se muestran los primeros %d de mayor impacto).%n",
+                        totalGrupos - limite,
+                        limite);
             }
         }
 

@@ -75,7 +75,7 @@ TidyDesk-main/
 ```bash
 # 1. Crear el directorio de salida y compilar todos los paquetes
 mkdir -p bin
-javac -encoding UTF-8 -d bin src/Main.java src/menu/Menu.java src/motor/*.java src/buscadorArchivo/*.java
+javac -encoding UTF-8 -d bin src/Main.java src/menu/Menu.java src/motor/*.java src/buscadorArchivo/*.java src/buscadorDuplicados/*.java
 
 # 2. Ejecutar TidyDesk
 java -cp bin Main
@@ -97,7 +97,7 @@ java -cp bin Main
 ```cmd
 :: 1. Crear el directorio de salida y compilar todos los paquetes
 if not exist bin mkdir bin
-javac -encoding UTF-8 -d bin src\Main.java src\menu\Menu.java src\motor\*.java src\buscadorArchivo\*.java
+javac -encoding UTF-8 -d bin src\Main.java src\menu\Menu.java src\motor\*.java src\buscadorArchivo\*.java src\buscadorDuplicados\*.java
 
 :: 2. Ejecutar TidyDesk
 java -cp bin Main
