@@ -9,15 +9,15 @@
 
 Al diseñar `HiloExploradorBase`, reemplacé la vieja API `java.io.File` por **Java NIO.2 (`java.nio.file`)**. Aunque el foco del motor es la concurrencia, la forma de leer el sistema de archivos impacta directamente en los hilos, evita ciclos infinitos, recorridos innecesarios sobre sistemas de archivos virtuales/volátiles, contención en el *Garbage Collector* y caídas silenciosas de trabajadores.
 
-### A. Prevención de Bucles Infinitos por Enlaces Simbólicos (`NOFOLLOW_LINKS`)
+### A. Prevención de Bucles Infinitos por Enlaces Simbólicos y Entradas Especiales (`NOFOLLOW_LINKS`)
 
-* **El problema**: Un enlace simbólico puede apuntar a un directorio ancestro o a sí mismo, atrapando a un hilo en un ciclo infinito.
-* **Solución en `HiloExploradorBase`**: `Files.readAttributes(..., LinkOption.NOFOLLOW_LINKS)` consulta los atributos del enlace (`lstat`) sin seguir su destino. Si `attrs.isSymbolicLink()` es `true`, hace `continue` antes de evaluar `isDirectory()` o `isRegularFile()`, evitando tanto apilarlo en la cola (`push`) como procesarlo.
+* **El problema**: Un enlace simbólico o una *NTFS junction* puede apuntar a un directorio ancestro o a sí mismo, atrapando a un hilo en un ciclo infinito.
+* **Solución en `HiloExploradorBase`**: `Files.readAttributes(..., LinkOption.NOFOLLOW_LINKS)` consulta los atributos de la entrada (`lstat`) sin seguir su destino. Si `attrs.isSymbolicLink()` es `true`, incrementa `entradasOmitidas`, notifica opcionalmente al hook `procesarEnlaceSimbolico(entrada, attrs)` (sin seguir el enlace) y hace `continue`; del mismo modo, `attrs.isOther()` descarta *reparse points*/*junctions* de NTFS y dispositivos especiales POSIX antes de evaluar `isDirectory()` o `isRegularFile()`.
 
-### B. Exclusión de Pseudo-Sistemas de Archivos Virtuales (`/proc`, `/sys`, `/dev`, `/run`)
+### B. Exclusión Multiplataforma de Sistemas Virtuales, *Firmlinks* y Poda Temprana
 
-* **Por qué se excluyen**: En Linux no son árboles persistentes en disco `/proc` y `/sys` exponen estado del kernel, `/dev` agrupa dispositivos y `/run` guarda estado volátil en memoria de servicios (PIDs, *sockets*, *locks*).
-* **Cómo se aplica**: `RUTAS_VIRTUALES_EXCLUIDAS` filtra esas 4 rutas al entrar a `procesarDirectorio` y antes de hacer `push`. Así los hilos no pierden tiempo recorriéndolas al explorar desde `/`.
+* **Por qué se excluyen en el motor**: En Linux `/proc` y `/sys` exponen estado del kernel, `/dev` agrupa dispositivos y `/run` guarda estado volátil en RAM; en macOS `/System/Volumes/Data` es un *APFS firmlink* (`isSymbolicLink() == false`) que haría recorrer `/Users` por duplicado al escanear `/`; y en Windows `$Recycle.Bin`, `System Volume Information` y `$WinREAgent` son metadatos protegidos de volumen.
+* **Cómo se aplica**: `esRutaExcluida` (`RUTAS_VIRTUALES_LINUX`, `RUTAS_VIRTUALES_MAC` y `CARPETAS_RAIZ_EXCLUIDAS_WINDOWS`) corta esas rutas al entrar a `procesarDirectorio` y antes de hacer `push`. Adicionalmente, cada subclase puede podar subdirectorios de ruido en $\mathcal{O}(1)$ sobrescribiendo `debeExplorarDirectorio(entrada)` justo antes de `colaLocal.push(entrada)`, respetando siempre la carpeta raíz elegida explícitamente por el usuario.
 
 ### C. De `File.listFiles()` a `DirectoryStream<Path>`: Menos *Syscalls*, *Streaming* O(1) y `DirectoryIteratorException`
 
@@ -29,7 +29,7 @@ Al diseñar `HiloExploradorBase`, reemplacé la vieja API `java.io.File` por **J
 
 Clasifiqué los fallos en tres niveles según si deben detener o no la ejecución concurrente:
 
-1. **Errores de precondición (Rechazo temprano antes de lanzar hilos)**: `ValidadorRuta` (que además exige permisos POSIX de lectura `isReadable` para listar nombres y de ejecución `isExecutable` para atravesar el directorio), `TableroBusqueda` y `SupervisorExploracion` lanzan `IllegalArgumentException` de forma síncrona antes de reservar hilos.
+1. **Errores de precondición (Rechazo temprano antes de lanzar hilos)**: `ValidadorRuta` (que expande `~` / `~/...`, expone `obtenerUserHomeValido()` sin caer en la raíz del disco y comprueba acceso real de listado abriendo un `Files.newDirectoryStream(carpeta)` de prueba en vez de depender del bit POSIX `+x` sobre ACLs de Windows), `TableroBusqueda`, `ConfiguracionDuplicados` y `SupervisorExploracion` lanzan `IllegalArgumentException` de forma síncrona antes de reservar hilos.
 2. **Errores esperables de E/S (*Fail-Soft*)**: Si un archivo desaparece en tránsito (`ENOENT`) se omite con `continue`, y si una carpeta falla por permisos (`EACCES`) se suma al `AtomicInteger` (`supervisor.registrarCarpetaInaccesible()`) sin detener al hilo.
 3. **Fallos irrecuperables en un trabajador (*Fail-Fast* con `RuntimeException | Error`)**: Si una subclase o la JVM lanza un error no recuperable (como `OutOfMemoryError`), ese hilo no puede morir en silencio porque los demás esperarían eternamente a que alcance `todosOciosos()`, colgando el `join()` del hilo principal. Por eso `HiloExploradorBase.run()` captura `RuntimeException | Error`, invoca `supervisor.abortar()` (`abortado = true`, `finalizado = true` y `notifyAll()`) y relanza el error.
 
@@ -39,8 +39,8 @@ Clasifiqué los fallos en tres niveles según si deben detener o no la ejecució
 
 ### A. ¿Por qué `Runtime.getRuntime().availableProcessors()` y no un número fijo de hilos?
 
-* **Alineación con el hardware**: Dimensionar los trabajadores con `availableProcessors()` adapta automáticamente el motor a los núcleos lógicos disponibles de cada máquina, sin quedar subutilizado en CPUs con muchos núcleos ni saturar procesadores pequeños.
-* **Equilibrio entre E/S y CPU**: Mantiene acotado el número de descriptores de directorio abiertos en simultáneo y evita competir innecesariamente por planificación cuando el sistema de archivos ya está cacheado en memoria por el SO.
+* **Alineación con el hardware en exploración de metadatos**: Dimensionar los trabajadores de `SupervisorExploracion` con `availableProcessors()` adapta automáticamente el recorrido de directorios a los núcleos lógicos disponibles de cada máquina, sin quedar subutilizado en CPUs con muchos núcleos ni saturar procesadores pequeños.
+* **Equilibrio entre E/S de metadatos y lectura pesada de bloques**: Para listar directorios mantiene acotado el número de descriptores abiertos cuando el árbol está en caché del SO; en cambio, cuando toca leer contenido físico en `BuscadorDuplicados` (Etapas 2 y 3), el pool de E/S se acota a `Math.min(availableProcessors(), 4)` hilos con buffers `ThreadLocal` reutilizables (`4 KB` / `64 KB`), evitando saturar discos mecánicos o el ancho de banda de memoria y liberando recursos al cerrar el pool.
 
 ---
 

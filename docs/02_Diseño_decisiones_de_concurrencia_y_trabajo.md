@@ -25,7 +25,7 @@ Para modelarlo pensé en un capataz y obreros con mochilas de doble punta:
 | **Trabajar por arriba de su cola (`push` / `pollFirst`)** | **SÍ** | NO | Operación sin bloqueos $\mathcal{O}(1)$ que preserva el recorrido DFS y mantiene calientes las líneas de caché L1/L2 del núcleo. |
 | **Robar por abajo de otra cola (`pollLast`)** | *Solicita* | **Ejecuta** | El supervisor busca una carpeta en el fondo de las colas vecinas y se la entrega al hilo ocioso (ejecutándose sobre ese mismo hilo, sin frenar a los demás). |
 | **Monitorear ociosidad (`hilosSinTrabajo`)** | *Consulta* | **SÍ** | El supervisor centraliza el conteo atómico (`AtomicInteger`) y el trabajador consulta `hayHilosSinTrabajo()` para decidir cuándo emitir avisos. |
-| **Decretar el fin absoluto de la búsqueda** | *Consulta* | **Decide** | Solo el supervisor posee la visión global de los contadores para confirmar el fin; ante errores o interrupciones, los trabajadores o `BuscadorLocal` solicitan el corte temprano mediante `abortar()`. |
+| **Decretar el fin absoluto de la búsqueda** | *Consulta* | **Decide** | Solo el supervisor posee la visión global de los contadores para confirmar el fin; ante errores o interrupciones del hilo coordinador (`ejecutarConTrabajadores`), los trabajadores o el propio supervisor solicitan el corte temprano mediante `abortar()`. |
 
 ---
 
@@ -51,11 +51,14 @@ Cuando inicializo los trabajadores en el bucle, Java pasa **las referencias de o
 public class HiloTrabajadorBuscador extends HiloExploradorBase {
     private final TableroBusqueda tablero;
     private final String nombreObjetivo;
+    private final FiltroRutasBusqueda filtro;
 
-    public HiloTrabajadorBuscador(SupervisorExploracion supervisor, TableroBusqueda tablero) {
+    public HiloTrabajadorBuscador(
+            SupervisorExploracion supervisor, TableroBusqueda tablero, FiltroRutasBusqueda filtro) {
         super(supervisor);
-        this.tablero = tablero;                            // Referencia compartida al tablero
+        this.tablero = Objects.requireNonNull(tablero);    // Referencia compartida al tablero
         this.nombreObjetivo = tablero.getNombreObjetivo(); // Referencia directa al String objetivo
+        this.filtro = Objects.requireNonNull(filtro);      // Referencia inmutable al filtro O(1)
     }
 }
 ```
@@ -74,9 +77,9 @@ public class HiloTrabajadorBuscador extends HiloExploradorBase {
 | `Deque<Path>[]` | `colasDeHilos` en `SupervisorExploracion` | Un arreglo fijo directo en memoria, sin envoltorios extra como `ArrayList` (requiere `@SuppressWarnings("unchecked")` en el constructor porque Java no permite `new Deque<Path>[]`; es seguro al inicializar cada posición con `ConcurrentLinkedDeque<Path>`). |
 | `ConcurrentLinkedQueue<String>` | `rutasEncontradas` en `TableroBusqueda` | Cola concurrente donde los hilos guardan las rutas encontradas en memoria. |
 | `AtomicInteger` | Contadores (`siguienteCola`, `hilosSinTrabajo`, `carpetasInaccesibles`) | Modificaciones numéricas atómicas y seguras entre hilos sin usar `synchronized` en los contadores. |
-| `volatile boolean` | `finalizado` y `abortado` en `SupervisorExploracion` | `finalizado` avisa la detención a todos los trabajadores (en fin normal o aborto); `abortado` registra si el cierre fue irregular para que `BuscadorLocal` lo reporte vía `huboAborto()`. |
+| `volatile boolean` | `finalizado` y `abortado` en `SupervisorExploracion` | `finalizado` avisa la detención a todos los trabajadores (en fin normal o aborto); `abortado` registra si el cierre fue irregular para que las fachadas (`BuscadorLocal`, `BuscadorDuplicados`) lo reporten vía `huboAborto()`. |
 | `Object` (`monitor` + `ESPERA_POLL_MS = 50`) | `SupervisorExploracion` (`dormirHastaHayaTrabajo`, `despertarHilosSinTrabajo`) | Monitor privado usado únicamente con `synchronized (monitor)`, `wait(50)` y `notifyAll()` para suspender y despertar hilos ociosos (con timeout de seguridad de 50 ms ante avisos previos), dejando el apilado y robo sin bloqueos. |
-| `Set<Path>` (`Set.of`) | `RUTAS_VIRTUALES_EXCLUIDAS` en `HiloExploradorBase` | Conjunto inmutable para descartar al instante carpetas virtuales de Linux (`/proc`, `/sys`, `/dev`, `/run`). |
+| `Set<Path>` / `Set<String>` (`Set.of`) | `RUTAS_VIRTUALES_LINUX`, `RUTAS_VIRTUALES_MAC` y `CARPETAS_RAIZ_EXCLUIDAS_WINDOWS` en `HiloExploradorBase` | Conjuntos inmutables en $\mathcal{O}(1)$ para descartar al instante sistemas virtuales de Linux (`/proc`, `/sys`, `/dev`, `/run`), *firmlinks* y rutas del sistema en macOS (`/System/Volumes/Data`, `/dev`, etc.) y metadatos de raíz en Windows (`$Recycle.Bin`, `System Volume Information`, `$WinREAgent`). |
 
 
 
@@ -96,7 +99,7 @@ Al momento de elegir la estructura para las carpetas pendientes, surgió en clas
 
 ### A. Sincronización del Hilo Principal (`join`) y Manejo de Interrupciones
 
-En la fachada `BuscadorLocal`, una vez encendidos los hilos, el hilo principal espera a que todos finalicen antes de mostrar los resultados:
+En `SupervisorExploracion.ejecutarConTrabajadores(rutaInicial, fabrica)` —reutilizado tanto por `BuscadorLocal` como por `BuscadorDuplicados`—, una vez encendidos los hilos trabajadores, el hilo coordinador espera a que todos finalicen antes de consolidar los resultados:
 
 ```java
 boolean interrumpido = false;

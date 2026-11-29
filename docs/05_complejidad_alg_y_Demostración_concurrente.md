@@ -9,7 +9,7 @@
 
 ## 1. Análisis Formal de Complejidad Temporal (*Big-O*)
 
-Gracias a `NOFOLLOW_LINKS` y `RUTAS_VIRTUALES_EXCLUIDAS` (`/proc`, `/sys`, `/dev`, `/run`), el recorrido no entra en ciclos por symlinks internos y visita cada entrada del árbol **una sola vez**.
+Gracias a `NOFOLLOW_LINKS`, `attrs.isOther()` y `esRutaExcluida` (`RUTAS_VIRTUALES_LINUX`, `RUTAS_VIRTUALES_MAC` —incluido el *firmlink* `/System/Volumes/Data`— y `CARPETAS_RAIZ_EXCLUIDAS_WINDOWS`), el recorrido del motor de exploración no entra en ciclos por symlinks internos ni atraviesa árboles virtuales duplicados, visitando cada entrada alcanzable **una sola vez**.
 
 * **En un solo hilo**: $\mathcal{O}(V)$, donde $V$ es el total de directorios y archivos inspeccionados.
 * **Con $N$ hilos (*Work-Stealing*)**: $\mathcal{O}(V / N)$ en árboles equilibrados. En casos extremos (una única carpeta con casi todos los archivos o una cadena lineal muy profunda), la parte secuencial domina y el costo vuelve a $\mathcal{O}(V)$.
@@ -32,8 +32,8 @@ Gracias a `NOFOLLOW_LINKS` y `RUTAS_VIRTUALES_EXCLUIDAS` (`/proc`, `/sys`, `/dev
 | Garantía | Cómo se cumple |
 | :--- | :--- |
 | **Sin terminación prematura** | Un hilo solo entra a `robarCarpeta()` cuando su `colaLocal` está vacía (`pollFirst() == null`). Decrementa `hilosSinTrabajo` **antes** de intentar robar y lo restaura si falla; así `todosOciosos()` solo da `true` cuando todas las colas están vacías y nadie está robando ni procesando. |
-| **Sin carreras de datos** | `encolar()` ocurre antes de `hilo.start()`, y `hilo.join()` antes de leer resultados. Todo el estado compartido usa estructuras concurrentes (`ConcurrentLinkedDeque`, `ConcurrentLinkedQueue`, `AtomicInteger`) o `volatile`. |
-| **Procesamiento único** | En un árbol sin ciclos, cada directorio se analisa una vez. |
+| **Sin carreras de datos** | En `SupervisorExploracion.ejecutarConTrabajadores`, `encolar()` ocurre antes de `hilo.start()`, y `hilo.join()` antes de leer o fusionar resultados. Todo el estado compartido usa estructuras concurrentes (`ConcurrentLinkedDeque`, `ConcurrentLinkedQueue`, `AtomicInteger`) o `volatile`. |
+| **Procesamiento único** | En un árbol sin ciclos, cada directorio se analiza una vez. |
 
 
 ### B. Prevención de *Deadlock* (Condiciones de Coffman)
@@ -50,4 +50,4 @@ Las colas y contadores son *lock-free* (sin cerrojos). El único lock del sistem
 | **Bloqueo entre trabajadores** | Las colas (`ConcurrentLinkedDeque`) y contadores (`AtomicInteger`) usan CAS (*lock-free*), ningún hilo frena a otro al trabajar o robar. |
 | **Contención al robar** | `ThreadLocalRandom` elige una cola inicial al azar para que no todos intenten robarle al mismo hilo. |
 | **Avisos perdidos (*lost wakeup*)** | Si un `notifyAll()` ocurre justo antes de dormir, `monitor.wait(50 ms)` despierta al hilo como máximo a los `50 ms` para reintentar. |
-| **Cuelgues por error o interrupción** | Ante fallo o `InterruptedException`, los hilos llaman a `supervisor.abortar()`, `robarCarpeta()` restaura `hilosSinTrabajo` en `try / finally` y `BuscadorLocal` completa todos los `join()` antes de salir. |
+| **Cuelgues por error o interrupción** | Ante fallo o `InterruptedException`, los hilos llaman a `supervisor.abortar()`, `robarCarpeta()` restaura `hilosSinTrabajo` en `try / finally` y `ejecutarConTrabajadores` completa todos los `join()` antes de salir. |
