@@ -161,5 +161,65 @@ public final class BuscadorDuplicadosTest {
                 Pruebas.borrarRecursivo(temp);
             }
         });
+
+        Pruebas.caso("respeta frontera exacta de 16 KB para Etapa 2, desempate por tamano unitario e interrupcion en hashing",
+                () -> {
+                    Path temp = Files.createTempDirectory("tidydesk-dup-lote-");
+                    try {
+                        // Grupo A: 3 copias de 8 KB -> recuperable = 16 KB, <= 16 KB (salta Etapa 2)
+                        byte[] ochoKb = new byte[8 * 1024];
+                        Arrays.fill(ochoKb, (byte) '8');
+                        Path a1 = Files.write(temp.resolve("a1.bin"), ochoKb);
+                        Path a2 = Files.write(temp.resolve("a2.bin"), ochoKb);
+                        Path a3 = Files.write(temp.resolve("a3.bin"), ochoKb);
+
+                        // Grupo B: 2 copias de 16 KB exactos -> recuperable = 16 KB, <= 16 KB (salta Etapa 2)
+                        byte[] dieciseisKb = new byte[16 * 1024];
+                        Arrays.fill(dieciseisKb, (byte) '6');
+                        Path b1 = Files.write(temp.resolve("b1.bin"), dieciseisKb);
+                        Path b2 = Files.write(temp.resolve("b2.bin"), dieciseisKb);
+
+                        // Grupo C: 2 copias de 16 KB + 1 B -> pasa por Etapa 2
+                        byte[] masDe16Kb = new byte[16 * 1024 + 1];
+                        Arrays.fill(masDe16Kb, (byte) 'M');
+                        Path c1 = Files.write(temp.resolve("c1.bin"), masDe16Kb);
+                        Path c2 = Files.write(temp.resolve("c2.bin"), masDe16Kb);
+
+                        ConfiguracionDuplicados config = ConfiguracionDuplicados.paraRuta(temp.toString(), true);
+                        Map<Long, List<Path>> candidatos = Map.of(
+                                (long) ochoKb.length, List.of(a1, a2, a3),
+                                (long) dieciseisKb.length, List.of(b1, b2),
+                                (long) masDe16Kb.length, List.of(c1, c2));
+
+                        ResultadoDuplicados res = new BuscadorDuplicados()
+                                .ejecutarDesdeCandidatos(config, candidatos, 7L, 0);
+
+                        Pruebas.afirmarIgual(2L, res.candidatosEtapa2(),
+                                "Solo el grupo de 16 KB + 1 B debe pasar por Etapa 2");
+                        Pruebas.afirmarIgual(3, res.grupos().size(), "Debe confirmar los 3 grupos");
+                        // Grupo B y Grupo A empatan en recuperable (16 KB), pero Grupo B tiene mayor tamano unitario (16 KB > 8 KB)
+                        Pruebas.afirmarIgual((long) dieciseisKb.length, res.grupos().get(1).tamanoBytes(),
+                                "Ante igual espacio recuperable debe ordenar primero el de mayor tamano unitario");
+                        Pruebas.afirmarIgual((long) ochoKb.length, res.grupos().get(2).tamanoBytes(),
+                                "El de menor tamano unitario debe quedar despues en el desempate");
+
+                        // Interrupcion cooperativa durante ejecutarDesdeCandidatos (Etapas 2/3)
+                        Thread.currentThread().interrupt();
+                        boolean seguiaInterrumpido;
+                        ResultadoDuplicados abortado;
+                        try {
+                            abortado = new BuscadorDuplicados().ejecutarDesdeCandidatos(config, candidatos, 7L, 0);
+                            seguiaInterrumpido = Thread.currentThread().isInterrupted();
+                        } finally {
+                            Thread.interrupted();
+                        }
+                        Pruebas.afirmar(abortado.abortado(),
+                                "ejecutarDesdeCandidatos debe abortar limpiamente si el hilo coordinador se interrumpe");
+                        Pruebas.afirmar(seguiaInterrumpido,
+                                "Debe preservar la bandera de interrupcion del hilo coordinador");
+                    } finally {
+                        Pruebas.borrarRecursivo(temp);
+                    }
+                });
     }
 }

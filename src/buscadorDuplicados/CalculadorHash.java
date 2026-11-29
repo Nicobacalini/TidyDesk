@@ -43,6 +43,11 @@ public final class CalculadorHash {
         }
     }
 
+    /** Libera los buffers reutilizables asociados al hilo actual. */
+    public static void limpiarRecursosHilo() {
+        RECURSOS_LOCALES.remove();
+    }
+
     /**
      * Calcula el hash parcial reutilizando los buffers {@link ThreadLocal} del hilo
      * trabajador actual. Devuelve vacio si el archivo muto de tamano en vuelo.

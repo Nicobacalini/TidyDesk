@@ -102,5 +102,19 @@ public final class CalculadorHashTest {
                 Pruebas.borrarRecursivo(temp);
             }
         });
+
+        Pruebas.caso("limpiarRecursosHilo libera buffers ThreadLocal sin afectar calculos posteriores", () -> {
+            Path temp = Files.createTempDirectory("tidydesk-hash-tl-");
+            try {
+                Path archivo = Files.writeString(temp.resolve("dato.txt"), "contenido-estable");
+                Optional<FirmaHash> antes = CalculadorHash.calcularHashCompleto(archivo, Files.size(archivo));
+                CalculadorHash.limpiarRecursosHilo();
+                Optional<FirmaHash> despues = CalculadorHash.calcularHashCompleto(archivo, Files.size(archivo));
+                CalculadorHash.limpiarRecursosHilo();
+                Pruebas.afirmarIgual(antes, despues, "El hash debe ser identico tras limpiar ThreadLocal");
+            } finally {
+                Pruebas.borrarRecursivo(temp);
+            }
+        });
     }
 }
