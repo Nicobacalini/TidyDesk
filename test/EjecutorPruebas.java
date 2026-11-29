@@ -1,6 +1,7 @@
 import buscadorArchivo.BuscadorLocalTest;
 import buscadorDuplicados.ConfiguracionDuplicadosTest;
 import buscadorDuplicados.FiltroExclusionesTest;
+import buscadorDuplicados.FirmaHashTest;
 import buscadorDuplicados.HiloRecolectorTamanoTest;
 import motor.HiloExploradorBaseTest;
 import motor.SupervisorExploracionTest;
@@ -21,6 +22,7 @@ public final class EjecutorPruebas {
         ConfiguracionDuplicadosTest.ejecutarTodas();
         FiltroExclusionesTest.ejecutarTodas();
         HiloRecolectorTamanoTest.ejecutarTodas();
+        FirmaHashTest.ejecutarTodas();
 
         System.out.println();
         System.out.printf("Resumen: %d ejecutadas, %d fallidas.%n",
