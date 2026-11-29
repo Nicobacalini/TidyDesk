@@ -22,13 +22,15 @@ public final class ValidadorRuta {
         }
         if (limpia.equals("~") || limpia.startsWith("~/") || limpia.startsWith("~\\")) {
             String userHome = System.getProperty("user.home");
-            if (userHome != null && !userHome.isBlank()) {
-                if (limpia.length() == 1) {
-                    limpia = userHome;
-                } else {
-                    String resto = limpia.substring(2);
-                    limpia = userHome + File.separator + resto;
-                }
+            if (userHome == null || userHome.isBlank()) {
+                throw new IllegalArgumentException(
+                        "No se pudo expandir '~' porque la propiedad user.home no esta definida.");
+            }
+            if (limpia.length() == 1) {
+                limpia = userHome;
+            } else {
+                String resto = limpia.substring(2);
+                limpia = userHome + File.separator + resto;
             }
         }
         // En Windows, una letra de unidad sin separador (ej. "C:") es relativa al CWD

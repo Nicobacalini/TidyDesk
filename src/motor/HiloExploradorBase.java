@@ -19,21 +19,28 @@ public abstract class HiloExploradorBase implements Runnable {
 
     private static final String OS_NAME = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
     private static final boolean ES_LINUX = OS_NAME.contains("linux");
+    private static final boolean ES_MAC = OS_NAME.contains("mac") || OS_NAME.contains("darwin");
     private static final boolean ES_WINDOWS = OS_NAME.startsWith("windows");
 
-    private static final Set<Path> RUTAS_VIRTUALES_EXCLUIDAS = ES_LINUX
-            ? Set.of(
-                    Path.of("/proc"),
-                    Path.of("/sys"),
-                    Path.of("/dev"),
-                    Path.of("/run"))
-            : Set.of();
+    private static final Set<Path> RUTAS_VIRTUALES_LINUX = Set.of(
+            Path.of("/proc"),
+            Path.of("/sys"),
+            Path.of("/dev"),
+            Path.of("/run"));
 
-    private static final Set<String> CARPETAS_RAIZ_EXCLUIDAS_WINDOWS = ES_WINDOWS
-            ? Set.of(
-                    "$recycle.bin",
-                    "system volume information")
-            : Set.of();
+    private static final Set<Path> RUTAS_VIRTUALES_MAC = Set.of(
+            Path.of("/dev"),
+            Path.of("/System/Volumes/Data"),
+            Path.of("/.Spotlight-V100"),
+            Path.of("/.fseventsd"),
+            Path.of("/.DocumentRevisions-V100"),
+            Path.of("/.Trashes"),
+            Path.of("/private/var/vm"));
+
+    private static final Set<String> CARPETAS_RAIZ_EXCLUIDAS_WINDOWS = Set.of(
+            "$recycle.bin",
+            "system volume information",
+            "$winreagent");
 
     protected final SupervisorExploracion supervisor;
     private final int indiceCola;
@@ -69,11 +76,35 @@ public abstract class HiloExploradorBase implements Runnable {
             Path directorio, int subdirectoriosApilados, int archivosRegulares, int entradasOmitidas) {
     }
 
-    private boolean esRutaExcluida(Path ruta) {
-        if (ES_LINUX) {
-            return RUTAS_VIRTUALES_EXCLUIDAS.contains(ruta);
+    static boolean esRutaSistemaExcluida(Path ruta, String osNameLower) {
+        if (ruta == null || osNameLower == null) {
+            return false;
         }
-        if (ES_WINDOWS && ruta != null && ruta.getRoot() != null && ruta.getNameCount() == 1) {
+        if (osNameLower.contains("linux")) {
+            return RUTAS_VIRTUALES_LINUX.contains(ruta);
+        }
+        if (osNameLower.contains("mac") || osNameLower.contains("darwin")) {
+            return RUTAS_VIRTUALES_MAC.contains(ruta);
+        }
+        if (osNameLower.startsWith("windows") && ruta.getRoot() != null && ruta.getNameCount() == 1) {
+            Path nombre = ruta.getFileName();
+            return nombre != null
+                    && CARPETAS_RAIZ_EXCLUIDAS_WINDOWS.contains(nombre.toString().toLowerCase(Locale.ROOT));
+        }
+        return false;
+    }
+
+    private boolean esRutaExcluida(Path ruta) {
+        if (ruta == null) {
+            return false;
+        }
+        if (ES_LINUX) {
+            return RUTAS_VIRTUALES_LINUX.contains(ruta);
+        }
+        if (ES_MAC) {
+            return RUTAS_VIRTUALES_MAC.contains(ruta);
+        }
+        if (ES_WINDOWS && ruta.getRoot() != null && ruta.getNameCount() == 1) {
             Path nombre = ruta.getFileName();
             return nombre != null
                     && CARPETAS_RAIZ_EXCLUIDAS_WINDOWS.contains(nombre.toString().toLowerCase(Locale.ROOT));

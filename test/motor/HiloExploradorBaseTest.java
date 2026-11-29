@@ -112,5 +112,47 @@ public final class HiloExploradorBaseTest {
                 Pruebas.borrarRecursivo(temp);
             }
         });
+
+        Pruebas.caso("no invoca alFinalizarDirectorio si el recorrido se aborta a mitad de carpeta", () -> {
+            Path temp = Files.createTempDirectory("tidydesk-hooks-abort-");
+            try {
+                Files.writeString(temp.resolve("a.txt"), "1");
+                Files.writeString(temp.resolve("b.txt"), "2");
+
+                AtomicInteger finalizados = new AtomicInteger(0);
+                SupervisorExploracion supervisor = new SupervisorExploracion(1);
+                supervisor.encolar(temp);
+
+                HiloExploradorBase trabajador = new HiloExploradorBase(supervisor) {
+                    @Override
+                    protected void procesarArchivo(Path archivo, BasicFileAttributes attrs) {
+                        supervisor.abortar();
+                    }
+
+                    @Override
+                    protected void alFinalizarDirectorio(
+                            Path directorio, int subdirectoriosApilados, int archivosRegulares, int entradasOmitidas) {
+                        finalizados.incrementAndGet();
+                    }
+                };
+
+                trabajador.run();
+                Pruebas.afirmarIgual(0, finalizados.get(),
+                        "No debe llamar alFinalizarDirectorio tras un corte temprano por aborto");
+            } finally {
+                Pruebas.borrarRecursivo(temp);
+            }
+        });
+
+        Pruebas.caso("reconoce rutas virtuales y firmlinks criticos en Linux, macOS y Windows", () -> {
+            Pruebas.afirmar(HiloExploradorBase.esRutaSistemaExcluida(Path.of("/proc"), "linux"),
+                    "Debe excluir /proc en Linux");
+            Pruebas.afirmar(HiloExploradorBase.esRutaSistemaExcluida(Path.of("/System/Volumes/Data"), "mac os x"),
+                    "Debe excluir el firmlink APFS /System/Volumes/Data en macOS");
+            Pruebas.afirmar(HiloExploradorBase.esRutaSistemaExcluida(Path.of("/dev"), "darwin"),
+                    "Debe excluir /dev en macOS");
+            Pruebas.afirmar(!HiloExploradorBase.esRutaSistemaExcluida(Path.of("/Users/ana"), "mac os x"),
+                    "No debe excluir carpetas de usuario en macOS");
+        });
     }
 }

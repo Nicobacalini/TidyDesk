@@ -106,6 +106,13 @@ public final class ValidadorRutaTest {
                 Pruebas.afirmarIgual(Optional.empty(),
                         ValidadorRuta.obtenerUserHomeValido(),
                         "Debe devolver Optional.empty si user.home esta en blanco");
+
+                IllegalArgumentException errorTilde = Pruebas.afirmarLanza(
+                        IllegalArgumentException.class,
+                        () -> ValidadorRuta.validarCarpeta("~"),
+                        "Debe rechazar '~' si user.home no esta definido");
+                Pruebas.afirmar(errorTilde.getMessage().contains("user.home"),
+                        "El error debe explicar que user.home no esta disponible");
             } finally {
                 if (homeOriginal != null) {
                     System.setProperty("user.home", homeOriginal);
