@@ -140,9 +140,17 @@ public class Menu {
             System.out.println("No se especifico ruta. Buscando desde: " + rutaInicial);
         }
 
+        System.out.print("Excluir carpetas de desarrollo, cache y snapshots? (S/n): ");
+        if (!entrada.hasNextLine()) {
+            return;
+        }
+        String respuestaExclusion = entrada.nextLine().trim().toLowerCase(Locale.ROOT);
+        boolean excluirRuido = !(respuestaExclusion.equals("n") || respuestaExclusion.equals("no"));
+
         try {
-            System.out.printf("Buscando '%s' en '%s'...%n%n", nombreArchivo, rutaInicial);
-            ResultadoBusqueda resultado = buscador.ejecutar(nombreArchivo, rutaInicial);
+            System.out.printf("Buscando '%s' en '%s' (excluir ruido: %s)...%n%n",
+                    nombreArchivo, rutaInicial, excluirRuido ? "si" : "no");
+            ResultadoBusqueda resultado = buscador.ejecutar(nombreArchivo, rutaInicial, excluirRuido);
             mostrarResultados(resultado);
         } catch (IllegalArgumentException excepcion) {
             System.err.println("Error: " + excepcion.getMessage());

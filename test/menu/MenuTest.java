@@ -89,5 +89,34 @@ public final class MenuTest {
                 Pruebas.borrarRecursivo(temp);
             }
         });
+
+        Pruebas.caso("opcion 1 en Menu permite excluir carpetas de ruido con S/n", () -> {
+            Path temp = Files.createTempDirectory("tidydesk-menu-busq-");
+            InputStream inOriginal = System.in;
+            PrintStream outOriginal = System.out;
+            try {
+                Path sub = Files.createDirectories(temp.resolve("docs"));
+                Path ruido = Files.createDirectories(temp.resolve("node_modules"));
+                Files.writeString(sub.resolve("guia.md"), "ok");
+                Files.writeString(ruido.resolve("guia.md"), "ruido");
+
+                String entradaSimulada = "1\nguia.md\n" + temp + "\nS\n0\n";
+                ByteArrayOutputStream salidaCapturada = new ByteArrayOutputStream();
+                System.setIn(new ByteArrayInputStream(entradaSimulada.getBytes(StandardCharsets.UTF_8)));
+                System.setOut(new PrintStream(salidaCapturada, true, StandardCharsets.UTF_8));
+
+                new Menu().iniciar();
+
+                String texto = salidaCapturada.toString(StandardCharsets.UTF_8);
+                Pruebas.afirmar(texto.contains("Excluir carpetas de desarrollo, cache y snapshots? (S/n):"),
+                        "La opcion 1 debe preguntar si excluir carpetas de ruido");
+                Pruebas.afirmar(texto.contains("Total de coincidencias halladas: 1"),
+                        "Con S debe omitir la coincidencia dentro de node_modules");
+            } finally {
+                System.setIn(inOriginal);
+                System.setOut(outOriginal);
+                Pruebas.borrarRecursivo(temp);
+            }
+        });
     }
 }
