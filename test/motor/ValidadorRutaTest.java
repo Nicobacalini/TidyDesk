@@ -2,6 +2,7 @@ package motor;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import soporte.Pruebas;
 
 /** Pruebas base de regresion para ValidadorRuta. */
@@ -59,6 +60,59 @@ public final class ValidadorRutaTest {
                         "Debe rechazar un directorio inexistente");
             } finally {
                 Pruebas.borrarRecursivo(temp);
+            }
+        });
+
+        Pruebas.caso("expande ~ y ~/subcarpeta usando user.home", () -> {
+            Path fakeHome = Files.createTempDirectory("tidydesk-fake-home-");
+            Path sub = Files.createDirectories(fakeHome.resolve("documentos"));
+            String homeOriginal = System.getProperty("user.home");
+            try {
+                System.setProperty("user.home", fakeHome.toString());
+                Pruebas.afirmarIgual(fakeHome.toAbsolutePath().normalize(),
+                        ValidadorRuta.validarCarpeta("~"),
+                        "Debe expandir ~ al directorio user.home");
+                Pruebas.afirmarIgual(sub.toAbsolutePath().normalize(),
+                        ValidadorRuta.validarCarpeta("~/documentos"),
+                        "Debe expandir ~/subcarpeta respecto a user.home");
+                Pruebas.afirmarIgual(sub.toAbsolutePath().normalize(),
+                        ValidadorRuta.validarCarpeta("\"~/documentos\""),
+                        "Debe expandir ~/subcarpeta tambien entre comillas");
+            } finally {
+                if (homeOriginal != null) {
+                    System.setProperty("user.home", homeOriginal);
+                } else {
+                    System.clearProperty("user.home");
+                }
+                Pruebas.borrarRecursivo(fakeHome);
+            }
+        });
+
+        Pruebas.caso("obtenerUserHomeValido devuelve Optional.empty si user.home es invalido", () -> {
+            Path fakeHome = Files.createTempDirectory("tidydesk-home-check-");
+            String homeOriginal = System.getProperty("user.home");
+            try {
+                System.setProperty("user.home", fakeHome.toString());
+                Pruebas.afirmarIgual(Optional.of(fakeHome.toAbsolutePath().normalize()),
+                        ValidadorRuta.obtenerUserHomeValido(),
+                        "Debe devolver Optional presente para user.home valido");
+
+                System.setProperty("user.home", fakeHome.resolve("inexistente").toString());
+                Pruebas.afirmarIgual(Optional.empty(),
+                        ValidadorRuta.obtenerUserHomeValido(),
+                        "Debe devolver Optional.empty si user.home no existe");
+
+                System.setProperty("user.home", "   ");
+                Pruebas.afirmarIgual(Optional.empty(),
+                        ValidadorRuta.obtenerUserHomeValido(),
+                        "Debe devolver Optional.empty si user.home esta en blanco");
+            } finally {
+                if (homeOriginal != null) {
+                    System.setProperty("user.home", homeOriginal);
+                } else {
+                    System.clearProperty("user.home");
+                }
+                Pruebas.borrarRecursivo(fakeHome);
             }
         });
     }

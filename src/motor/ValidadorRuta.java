@@ -7,6 +7,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Optional;
 
 /** Valida que una ruta sirva como punto de partida de una exploracion. */
 public final class ValidadorRuta {
@@ -19,6 +20,17 @@ public final class ValidadorRuta {
         if (limpia.length() >= 2 && limpia.startsWith("\"") && limpia.endsWith("\"")) {
             limpia = limpia.substring(1, limpia.length() - 1).trim();
         }
+        if (limpia.equals("~") || limpia.startsWith("~/") || limpia.startsWith("~\\")) {
+            String userHome = System.getProperty("user.home");
+            if (userHome != null && !userHome.isBlank()) {
+                if (limpia.length() == 1) {
+                    limpia = userHome;
+                } else {
+                    String resto = limpia.substring(2);
+                    limpia = userHome + File.separator + resto;
+                }
+            }
+        }
         // En Windows, una letra de unidad sin separador (ej. "C:") es relativa al CWD
         // de esa unidad
         if (File.separatorChar == '\\'
@@ -28,6 +40,22 @@ public final class ValidadorRuta {
             limpia = limpia + '\\';
         }
         return limpia;
+    }
+
+    /**
+     * Devuelve {@code user.home} validado y listable, o vacio si no esta definido o
+     * no es accesible. Nunca cae en la raiz del disco.
+     */
+    public static Optional<Path> obtenerUserHomeValido() {
+        String userHome = System.getProperty("user.home");
+        if (userHome == null || userHome.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(validarCarpeta(userHome));
+        } catch (IllegalArgumentException ignorada) {
+            return Optional.empty();
+        }
     }
 
     /**
