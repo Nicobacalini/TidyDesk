@@ -3,6 +3,10 @@ package menu;
 import buscadorArchivo.BuscadorLocal;
 import buscadorArchivo.ResultadoBusqueda;
 import buscadorArchivo.TableroBusqueda;
+import buscadorDuplicados.BuscadorDuplicados;
+import buscadorDuplicados.ConfiguracionDuplicados;
+import buscadorDuplicados.GrupoDuplicados;
+import buscadorDuplicados.ResultadoDuplicados;
 import java.io.Console;
 import java.io.File;
 import java.nio.charset.Charset;
@@ -10,15 +14,20 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Scanner;
+import motor.ValidadorRuta;
 
 /** Menu interactivo por consola para configurar y lanzar busquedas. */
 public class Menu {
 
     private final BuscadorLocal buscador;
+    private final BuscadorDuplicados buscadorDuplicados;
 
     public Menu() {
         buscador = new BuscadorLocal();
+        buscadorDuplicados = new BuscadorDuplicados();
     }
 
     private static Charset obtenerCharsetConsola() {
@@ -65,8 +74,23 @@ public class Menu {
         System.out.println();
         System.out.println("========== TidyDesk ==========");
         System.out.println("1. Buscar archivo");
+        System.out.println("2. Buscar archivos duplicados (por hash)");
         System.out.println("0. Salir");
         System.out.print("Elige una opcion: ");
+    }
+
+    static String formatearBytes(long bytes) {
+        if (bytes < 1024L) {
+            return bytes + " B";
+        }
+        double valor = bytes;
+        String[] unidades = {"KB", "MB", "GB", "TB"};
+        int indice = -1;
+        while (valor >= 1024.0 && indice < unidades.length - 1) {
+            valor /= 1024.0;
+            indice++;
+        }
+        return String.format(Locale.US, "%.2f %s", valor, unidades[indice]);
     }
 
     private void mostrarResultados(ResultadoBusqueda resultado) {
@@ -123,6 +147,92 @@ public class Menu {
         }
     }
 
+    private void mostrarResultadosDuplicados(ResultadoDuplicados resultado) {
+        int indice = 1;
+        for (GrupoDuplicados grupo : resultado.grupos()) {
+            System.out.printf("%n[Grupo %d] %d copias | %s c/u | recuperable: %s | SHA-256: %s%n",
+                    indice++,
+                    grupo.rutas().size(),
+                    formatearBytes(grupo.tamanoBytes()),
+                    formatearBytes(grupo.espacioRecuperableBytes()),
+                    grupo.hashSha256Hex());
+            for (Path ruta : grupo.rutas()) {
+                System.out.printf("  - %s%n", ruta);
+            }
+        }
+
+        System.out.println();
+        System.out.println("------------------------------------------------");
+        if (resultado.abortado()) {
+            System.out.printf("Busqueda de duplicados interrumpida en: %d ms%n", resultado.duracionMs());
+            System.out.println("Advertencia: la busqueda se interrumpio antes de completarse.");
+        } else {
+            System.out.printf("Busqueda de duplicados completada en: %d ms%n", resultado.duracionMs());
+        }
+        System.out.printf("Embudo: %d escaneados -> %d candidatos por tamano -> %d hash parcial -> %d hash completo -> %d grupos confirmados%n",
+                resultado.archivosEscaneados(),
+                resultado.candidatosPorTamano(),
+                resultado.candidatosEtapa2(),
+                resultado.candidatosEtapa3(),
+                resultado.grupos().size());
+        System.out.printf("Espacio total recuperable: %s%n",
+                formatearBytes(resultado.bytesRecuperablesTotales()));
+        if (resultado.archivosOmitidos() > 0) {
+            System.out.printf("Archivos omitidos por E/S o mutacion en vuelo: %d%n",
+                    resultado.archivosOmitidos());
+        }
+        if (resultado.carpetasInaccesibles() > 0) {
+            System.out.printf("Carpetas omitidas por permisos o E/S: %d%n",
+                    resultado.carpetasInaccesibles());
+        }
+        System.out.println("------------------------------------------------");
+    }
+
+    private void ejecutarBusquedaDuplicados(Scanner entrada) {
+        Optional<Path> userHome = ValidadorRuta.obtenerUserHomeValido();
+        String rutaInicial;
+
+        if (userHome.isPresent()) {
+            String sugerida = userHome.get().toString();
+            System.out.printf("Introduce la ruta inicial (presiona Enter para usar '%s'): ", sugerida);
+            if (!entrada.hasNextLine()) {
+                return;
+            }
+            rutaInicial = entrada.nextLine().trim();
+            if (rutaInicial.isEmpty()) {
+                rutaInicial = sugerida;
+                System.out.println("Usando carpeta de usuario: " + rutaInicial);
+            }
+        } else {
+            System.out.print("No se pudo determinar user.home. Introduce la ruta inicial: ");
+            if (!entrada.hasNextLine()) {
+                return;
+            }
+            rutaInicial = entrada.nextLine().trim();
+            if (rutaInicial.isEmpty()) {
+                System.out.println("Debes especificar una ruta inicial valida.");
+                return;
+            }
+        }
+
+        System.out.print("Excluir carpetas de desarrollo y cache? (S/n): ");
+        if (!entrada.hasNextLine()) {
+            return;
+        }
+        String respuestaExclusion = entrada.nextLine().trim().toLowerCase(Locale.ROOT);
+        boolean excluirRuido = !(respuestaExclusion.equals("n") || respuestaExclusion.equals("no"));
+
+        try {
+            ConfiguracionDuplicados config = ConfiguracionDuplicados.paraRuta(rutaInicial, excluirRuido);
+            System.out.printf("Buscando duplicados en '%s' (excluir ruido: %s)...%n",
+                    config.rutaInicial(), excluirRuido ? "si" : "no");
+            ResultadoDuplicados resultado = buscadorDuplicados.ejecutar(config);
+            mostrarResultadosDuplicados(resultado);
+        } catch (IllegalArgumentException excepcion) {
+            System.err.println("Error: " + excepcion.getMessage());
+        }
+    }
+
     public void iniciar() {
         try (Scanner entrada = new Scanner(System.in, obtenerCharsetConsola())) {
             boolean salir = false;
@@ -139,8 +249,9 @@ public class Menu {
 
                 switch (opcion) {
                     case "1" -> ejecutarBusqueda(entrada);
+                    case "2" -> ejecutarBusquedaDuplicados(entrada);
                     case "0" -> salir = true;
-                    default -> System.out.println("Opcion no valida. Elige 1 o 0.");
+                    default -> System.out.println("Opcion no valida. Elige 1, 2 o 0.");
                 }
             }
 

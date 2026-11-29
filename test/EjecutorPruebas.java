@@ -5,6 +5,7 @@ import buscadorDuplicados.ConfiguracionDuplicadosTest;
 import buscadorDuplicados.FiltroExclusionesTest;
 import buscadorDuplicados.FirmaHashTest;
 import buscadorDuplicados.HiloRecolectorTamanoTest;
+import menu.MenuTest;
 import motor.HiloExploradorBaseTest;
 import motor.SupervisorExploracionTest;
 import motor.ValidadorRutaTest;
@@ -27,6 +28,7 @@ public final class EjecutorPruebas {
         FirmaHashTest.ejecutarTodas();
         CalculadorHashTest.ejecutarTodas();
         BuscadorDuplicadosTest.ejecutarTodas();
+        MenuTest.ejecutarTodas();
 
         System.out.println();
         System.out.printf("Resumen: %d ejecutadas, %d fallidas.%n",
