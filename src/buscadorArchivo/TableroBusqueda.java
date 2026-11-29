@@ -1,5 +1,6 @@
 package buscadorArchivo;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -15,7 +16,18 @@ public class TableroBusqueda {
     private final Queue<String> rutasEncontradas = new ConcurrentLinkedQueue<>();
 
     public static boolean esNombreValido(String nombreObjetivo) {
-        return nombreObjetivo != null && !nombreObjetivo.isBlank() && !nombreObjetivo.contains("/");
+        if (nombreObjetivo == null || nombreObjetivo.isBlank()) {
+            return false;
+        }
+        if (nombreObjetivo.contains("/") || nombreObjetivo.contains("\\")) {
+            return false;
+        }
+        try {
+            Path nombre = Path.of(nombreObjetivo);
+            return nombre.getRoot() == null && nombre.getNameCount() == 1;
+        } catch (InvalidPathException excepcion) {
+            return false;
+        }
     }
 
     public TableroBusqueda(String nombreObjetivo) {

@@ -8,6 +8,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -16,11 +17,23 @@ import java.util.Set;
  */
 public abstract class HiloExploradorBase implements Runnable {
 
-    private static final Set<Path> RUTAS_VIRTUALES_EXCLUIDAS = Set.of(
-            Path.of("/proc"),
-            Path.of("/sys"),
-            Path.of("/dev"),
-            Path.of("/run"));
+    private static final String OS_NAME = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+    private static final boolean ES_LINUX = OS_NAME.contains("linux");
+    private static final boolean ES_WINDOWS = OS_NAME.startsWith("windows");
+
+    private static final Set<Path> RUTAS_VIRTUALES_EXCLUIDAS = ES_LINUX
+            ? Set.of(
+                    Path.of("/proc"),
+                    Path.of("/sys"),
+                    Path.of("/dev"),
+                    Path.of("/run"))
+            : Set.of();
+
+    private static final Set<String> CARPETAS_RAIZ_EXCLUIDAS_WINDOWS = ES_WINDOWS
+            ? Set.of(
+                    "$recycle.bin",
+                    "system volume information")
+            : Set.of();
 
     protected final SupervisorExploracion supervisor;
     private final int indiceCola;
@@ -36,16 +49,24 @@ public abstract class HiloExploradorBase implements Runnable {
     // Procesa cada archivo regular encontrado durante el recorrido.
     protected abstract void procesarArchivo(Path archivo);
 
-    private boolean esRutaVirtualExcluida(Path ruta) {
-        return RUTAS_VIRTUALES_EXCLUIDAS.contains(ruta);
+    private boolean esRutaExcluida(Path ruta) {
+        if (ES_LINUX) {
+            return RUTAS_VIRTUALES_EXCLUIDAS.contains(ruta);
+        }
+        if (ES_WINDOWS && ruta != null && ruta.getRoot() != null && ruta.getNameCount() == 1) {
+            Path nombre = ruta.getFileName();
+            return nombre != null
+                    && CARPETAS_RAIZ_EXCLUIDAS_WINDOWS.contains(nombre.toString().toLowerCase(Locale.ROOT));
+        }
+        return false;
     }
 
     /**
-     * Recorre un directorio, ignora enlaces simbolicos, guarda subcarpetas y
-     * procesa archivos.
+     * Recorre un directorio, ignora enlaces simbolicos y entradas especiales
+     * (como junctions de NTFS), guarda subcarpetas y procesa archivos.
      */
     private void procesarDirectorio(Path dir) {
-        if (esRutaVirtualExcluida(dir)) {
+        if (esRutaExcluida(dir)) {
             return;
         }
 
@@ -65,12 +86,14 @@ public abstract class HiloExploradorBase implements Runnable {
                     continue;
                 }
 
-                if (attrs.isSymbolicLink()) {
+                // isOther() cubre NTFS junctions/reparse points en Windows y archivos
+                // especiales en POSIX
+                if (attrs.isSymbolicLink() || attrs.isOther()) {
                     continue;
                 }
 
                 if (attrs.isDirectory()) {
-                    if (!esRutaVirtualExcluida(entrada)) {
+                    if (!esRutaExcluida(entrada)) {
                         colaLocal.push(entrada);
 
                         // Despierta solo con >= 2 carpetas (peekFirst != peekLast evita size() O(N))
