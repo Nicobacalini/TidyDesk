@@ -21,8 +21,10 @@ Para evitar la contención de una cola compartida única y evitar que los hilos 
    * En detección de duplicados (`buscadorDuplicados`), cada hilo agrupa tamaños en su propio `HashMap` local (cero *locks* durante toda la exploración) y los resultados se fusionan recién tras `join()`, deduplicando *hard links* POSIX mediante `attrs.fileKey()`.
 5. **Embudo de 3 Etapas para Archivos Duplicados (`SHA-256` en *streaming*)**:
    * **Etapa 1 (Tamaño exacto, 0 bytes leídos):** descarta ~90 % de archivos con tamaño único reutilizando los atributos ya leídos por `HiloExploradorBase` y difiere la consulta `dos:attributes` de *placeholders* en la nube de Windows solo a tamaños empatados.
-   * **Etapa 2 (Hash parcial `4 KB` inicio + `4 KB` fin):** para candidatos `> 16 KB`, filtra falsos empates sin leer el archivo entero verificando tamaño en vuelo vía `FileChannel`.
-   * **Etapa 3 (`SHA-256` completo por bloques de `64 KB`):** lectura en *streaming* sobre un pool de E/S acotado (`Math.min(availableProcessors(), 4)`) con buffers `ThreadLocal` reutilizables, sin cargar archivos completos en RAM.
+   * **Etapa 2 (Hash parcial `4 KB` inicio + `4 KB` fin):** para candidatos `> 16 KB`, filtra falsos empates sin leer el archivo entero verificando el tamaño en vuelo vía `FileChannel`.
+   * **Etapa 3 (`SHA-256` completo por bloques de `64 KB`):** lectura en *streaming* sobre un pool de E/S acotado (`Math.min(availableProcessors(), 4)`) que procesa todos los grupos en un único lote plano, reutiliza buffers `ThreadLocal` (liberados automáticamente al cerrar el pool) y mantiene el consumo de RAM constante sin importar el tamaño de los archivos.
+
+> **Alcance de la detección de duplicados (v1):** modo estrictamente de **solo lectura** (reporta los grupos ordenados por espacio recuperable, acotando la vista en consola al Top 50, sin eliminar ni mover archivos). En Linux y macOS los *hard links* se deduplican vía `attrs.fileKey()`; en Windows sobre OpenJDK `fileKey()` devuelve `null`, por lo que dos *hard links* NTFS se evalúan como candidatos independientes.
 
 ---
 
