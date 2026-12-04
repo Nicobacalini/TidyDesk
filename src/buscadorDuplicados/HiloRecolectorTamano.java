@@ -13,12 +13,12 @@ import motor.HiloExploradorBase;
 import motor.SupervisorExploracion;
 
 /**
- * Trabajador de Etapa 1 que agrupa archivos por tamano exacto en estado 100%
- * local al hilo (sin contencion de locks) para fusionarlos tras el join().
+ * Trabajador que agrupa archivos por tamano exacto en estado local al hilo
+ * (sin contencion de bloqueos) para fusionarlos al finalizar la exploracion.
  */
 public final class HiloRecolectorTamano extends HiloExploradorBase {
 
-    /** Entrada minima recolectada en Etapa 1 sin abrir el archivo. */
+    /** Entrada minima recolectada durante la exploracion sin abrir el archivo. */
     public record CandidatoArchivo(Path ruta, long tamano, Object fileKey) {
     }
 
@@ -63,18 +63,17 @@ public final class HiloRecolectorTamano extends HiloExploradorBase {
     }
 
     /**
-     * Fusiona los mapas locales de todos los trabajadores tras el join(),
-     * deduplicando hard links POSIX mediante {@code fileKey} y conservando
-     * unicamente tamanos con al menos 2 rutas candidatas.
+     * Fusiona los mapas locales al finalizar los hilos, deduplica enlaces duros
+     * POSIX por identidad de archivo y conserva solo tamanos con al menos 2 rutas.
      */
     public static Map<Long, List<Path>> fusionarCandidatos(List<HiloRecolectorTamano> trabajadores) {
         return fusionarCandidatos(trabajadores, null);
     }
 
     /**
-     * Fusiona los mapas locales tras el join(), deduplica hard links POSIX y,
-     * unicamente sobre los grupos con tamano repetido, descarta placeholders en la
-     * nube de Windows para mantener cero syscalls extra en archivos de tamano unico.
+     * Fusiona los mapas locales al finalizar los hilos, deduplica enlaces duros
+     * POSIX y, solo en los grupos con tamano repetido, descarta marcadores en la
+     * nube de Windows para evitar llamadas al sistema en archivos unicos.
      */
     public static Map<Long, List<Path>> fusionarCandidatos(
             List<HiloRecolectorTamano> trabajadores, FiltroExclusiones filtro) {

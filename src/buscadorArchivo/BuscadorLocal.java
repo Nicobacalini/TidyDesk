@@ -19,8 +19,8 @@ public class BuscadorLocal {
     }
 
     /**
-     * Valida la ruta inicial, lanza los hilos mediante
-     * {@link SupervisorExploracion#ejecutarConTrabajadores} y devuelve el resultado.
+     * Valida la ruta inicial, ejecuta los trabajadores mediante el supervisor
+     * y devuelve el resultado de la busqueda.
      */
     public ResultadoBusqueda ejecutar(
             String archivoBuscado, String rutaInicialStr, boolean excluirCarpetasRuido) {

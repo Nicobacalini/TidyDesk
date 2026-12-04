@@ -12,9 +12,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Optional;
 
 /**
- * Calcula hashes SHA-256 parciales (Etapa 2: 4 KB inicio + 4 KB fin) y
- * completos por streaming (Etapa 3: buffer reutilizable de 64 KB) sin cargar
- * archivos completos en memoria y detectando mutaciones en vuelo.
+ * Calcula hashes SHA-256 parciales (4 KB de inicio y fin) y completos por
+ * lectura secuencial (bufer reutilizable de 64 KB) sin cargar archivos enteros
+ * en memoria y detectando cambios durante la lectura.
  */
 public final class CalculadorHash {
 
@@ -49,8 +49,8 @@ public final class CalculadorHash {
     }
 
     /**
-     * Calcula el hash parcial reutilizando los buffers {@link ThreadLocal} del hilo
-     * trabajador actual. Devuelve vacio si el archivo muto de tamano en vuelo.
+     * Reutiliza los buferes locales del hilo actual; devuelve vacio si el archivo
+     * cambio de tamano durante la lectura.
      */
     public static Optional<FirmaHash> calcularHashParcial(Path archivo, long tamanoEsperado)
             throws IOException, InterruptedException {
@@ -59,8 +59,8 @@ public final class CalculadorHash {
     }
 
     /**
-     * Etapa 2: verifica {@code channel.size() == tamanoEsperado} y hashea los
-     * primeros 4 KB y los ultimos 4 KB del archivo.
+     * Verifica que el tamano del canal coincida con el esperado y calcula el hash
+     * sobre los primeros 4 KB y los ultimos 4 KB del archivo.
      */
     public static Optional<FirmaHash> calcularHashParcial(
             Path archivo, long tamanoEsperado, MessageDigest md, ByteBuffer buf)
@@ -117,8 +117,8 @@ public final class CalculadorHash {
     }
 
     /**
-     * Calcula el hash completo SHA-256 reutilizando los buffers {@link ThreadLocal}
-     * del hilo trabajador actual. Devuelve vacio si el archivo muto en vuelo.
+     * Calcula el hash completo SHA-256 reutilizando los buferes locales del hilo
+     * trabajador actual; devuelve vacio si el archivo cambio durante la lectura.
      */
     public static Optional<FirmaHash> calcularHashCompleto(Path archivo, long tamanoEsperado)
             throws IOException, InterruptedException {
@@ -127,9 +127,9 @@ public final class CalculadorHash {
     }
 
     /**
-     * Etapa 3: lee el archivo completo por streaming con buffer de 64 KB,
-     * comprobando interrupciones en cada iteracion y validando que el total de
-     * bytes leidos coincida con {@code tamanoEsperado}.
+     * Lee el archivo completo de forma secuencial con un bufer de 64 KB,
+     * comprobando interrupciones en cada iteracion y validando que el total leido
+     * coincida con el tamano esperado.
      */
     public static Optional<FirmaHash> calcularHashCompleto(
             Path archivo, long tamanoEsperado, MessageDigest md, byte[] buffer)

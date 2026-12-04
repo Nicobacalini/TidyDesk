@@ -54,7 +54,7 @@ Siguiendo el principio de diseño de Alexander Shvets (*Dive Into Design Pattern
   Además, `BuscadorDuplicados` desacopla la recolección del cálculo criptográfico mediante `ejecutarDesdeCandidatos(...)`, permitiendo verificar y reutilizar las Etapas 2 y 3 directamente sobre un mapa de tamaños precalculado sin volver a recorrer el disco.
 * **¿Por qué uso `record` (`ResultadoBusqueda`, `ConfiguracionDuplicados`, `GrupoDuplicados`, `ResultadoDuplicados`)?**:
   * Empaquetan parámetros validados, métricas del embudo, bytes recuperables, duración, omisiones y estado de aborto en portadores de datos inmutables con campos `final`.
-  * En `ConfiguracionDuplicados`, `GrupoDuplicados` y `ResultadoDuplicados`, los constructores compactos validan invariantes de dominio (`rutaInicial != null`, `tamanoMinimoBytes >= 1`, `hilosLecturaIo >= 1`, `rutas.size() >= 2`) en el momento de construir el objeto. Así `Menu.java` (o cualquier futura interfaz gráfica) solo formatea datos ya validados.
+  * En `ConfiguracionDuplicados` y `GrupoDuplicados`, los constructores compactos validan invariantes de dominio (`rutaInicial != null`, `tamanoMinimoBytes >= 1`, `hilosLecturaIo >= 1`, `rutas.size() >= 2`) en el momento de construir el objeto, mientras que `ResultadoDuplicados` normaliza la lista `grupos` a una copia inmutable (`List.copyOf`). Así `Menu.java` (o cualquier futura interfaz gráfica) solo formatea datos ya validados.
 
 ---
 
@@ -139,7 +139,7 @@ classDiagram
             -boolean abortado
             -Object monitor
             +SupervisorExploracion(int totalHilos)
-            +ejecutarConTrabajadores(Path, IntFunction~T~)$ List~T~
+            +ejecutarConTrabajadores(Path, IntFunction~T~) List~T~
             +robarCarpeta(int indiceLadron) Path
             +abortar() void
             +estaFinalizado() boolean
@@ -200,7 +200,8 @@ classDiagram
             +paraRuta(String, boolean)$ ConfiguracionDuplicados
         }
         class FiltroExclusiones {
-            +FiltroExclusiones(boolean, long)
+            +FiltroExclusiones(ConfiguracionDuplicados)
+            +FiltroExclusiones(long, boolean, Optional~Path~)
             +esCarpetaExcluida(Path) boolean
             +esArchivoExcluido(Path, BasicFileAttributes) boolean
             +esPlaceholderNube(Path) boolean
@@ -232,6 +233,12 @@ classDiagram
         class ResultadoDuplicados {
             <<record>>
             +List~GrupoDuplicados~ grupos
+            +long archivosEscaneados
+            +long candidatosPorTamano
+            +long candidatosEtapa2
+            +long candidatosEtapa3
+            +long archivosOmitidos
+            +int carpetasInaccesibles
             +long bytesRecuperablesTotales
             +long duracionMs
             +boolean abortado
@@ -263,9 +270,7 @@ classDiagram
     HiloRecolectorTamano --> FiltroExclusiones : consulta
 ```
 
-![Diagrama UML histórico del núcleo de TidyDesk](UML.png)
-
-> *Nota sobre `UML.png`: la imagen estática corresponde al diagrama histórico de la versión base (`motor` + `buscadorArchivo` inicial). El diagrama Mermaid superior refleja los 18 tipos actuales de producción tras incorporar los hooks de `HiloExploradorBase`, `FiltroRutasBusqueda` y el paquete completo `buscadorDuplicados`.*
+> *Nota: el diagrama Mermaid superior refleja los 18 tipos actuales de producción (`Main`, `menu`, `motor`, `buscadorArchivo` y `buscadorDuplicados`).*
 
 ### Decisiones de Encapsulamiento, Inmutabilidad y Sincronización en las Clases
 

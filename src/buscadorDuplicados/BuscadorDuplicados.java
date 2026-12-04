@@ -20,9 +20,9 @@ import motor.SupervisorExploracion;
 import motor.ValidadorRuta;
 
 /**
- * Fachada que orquesta el embudo de 3 etapas para detectar archivos duplicados:
- * Etapa 1 (tamano + fileKey), Etapa 2 (hash parcial 4 KB + 4 KB) y Etapa 3
- * (hash completo SHA-256 por streaming).
+ * Fachada que detecta archivos duplicados mediante filtrado progresivo por
+ * tamano e identidad de archivo, hash parcial de extremos y hash completo
+ * SHA-256 por lectura secuencial.
  */
 public final class BuscadorDuplicados {
 
@@ -32,7 +32,7 @@ public final class BuscadorDuplicados {
     private record ResultadoHashingArchivo(int indiceGrupo, Path ruta, Optional<FirmaHash> firma) {
     }
 
-    /** Ejecuta las 3 etapas completas sobre la carpeta configurada. */
+    /** Ejecuta la busqueda completa de duplicados sobre la carpeta configurada. */
     public ResultadoDuplicados ejecutar(ConfiguracionDuplicados config) {
         Objects.requireNonNull(config, "La configuracion no puede ser nula.");
         Path rutaValidada = ValidadorRuta.validarCarpeta(config.rutaInicial().toString());
@@ -72,8 +72,8 @@ public final class BuscadorDuplicados {
     }
 
     /**
-     * Ejecuta las Etapas 2 y 3 sobre un mapa ya recolectado de candidatos por
-     * tamano, evitando recorrer nuevamente el disco.
+     * Verifica duplicados por hash parcial y completo sobre un mapa ya recolectado
+     * de candidatos por tamano, evitando recorrer nuevamente el disco.
      */
     public ResultadoDuplicados ejecutarDesdeCandidatos(
             ConfiguracionDuplicados config,

@@ -4,8 +4,8 @@ import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
- * Clave de hash inmutable respaldada por {@code byte[]} para evitar crear
- * {@code String} hexadecimales intermedios durante las Etapas 2 y 3.
+ * Clave de hash inmutable respaldada por un arreglo de bytes para evitar
+ * cadenas hexadecimales intermedias durante la comparacion.
  */
 public final class FirmaHash {
 

@@ -11,21 +11,22 @@ import motor.ValidadorRuta;
 
 /**
  * Filtro O(1) de carpetas de ruido para busqueda por nombre: poda dependencias,
- * artefactos de build, VCS, toolchains, caches de navegador y snapshots/contenedores
- * sin ocultar carpetas de configuracion o montajes donde el usuario puede buscar
- * archivos explicitamente (como ~/.config, /mnt, /media o C:\Windows).
+ * artefactos de compilacion, control de versiones, herramientas de desarrollo,
+ * caches de navegador e instantaneas/contenedores sin ocultar carpetas de
+ * configuracion o montajes donde el usuario puede buscar archivos explicitamente
+ * (como ~/.config, /mnt, /media o C:\Windows).
  */
 public final class FiltroRutasBusqueda {
 
     private static final Set<String> NOMBRES_CARPETAS_EXCLUIDAS = Set.of(
-            // Dependencias JS/Node y bundlers frontend
+            // Dependencias JS/Node y empaquetadores web
             "node_modules", ".pnpm-store", ".npm", ".yarn", "bower_components",
             ".next", ".nuxt", ".turbo", ".svelte-kit", ".angular", ".parcel-cache",
             ".vite", ".astro", ".expo", ".bun", ".deno",
-            // Build, artefactos y gestores JVM/.NET/iOS
+            // Compilacion, artefactos y gestores JVM/.NET/iOS
             "target", "build", "dist", "out", "obj", ".gradle", ".m2", ".ivy2",
             ".sbt", ".coursier", ".nuget", ".dotnet", "deriveddata", "pods",
-            // Entornos y toolchains Python, Go, Rust, C++, PHP, Ruby, Dart
+            // Entornos y herramientas Python, Go, Rust, C++, PHP, Ruby, Dart
             "venv", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
             ".tox", "vendor", ".cargo", ".rustup", ".platformio", ".conda",
             ".pyenv", ".rbenv", ".asdf", ".sdkman", ".nvm", ".fnm", ".volta",

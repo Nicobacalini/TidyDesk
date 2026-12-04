@@ -33,8 +33,8 @@ public final class ValidadorRuta {
                 limpia = userHome + File.separator + resto;
             }
         }
-        // En Windows, una letra de unidad sin separador (ej. "C:") es relativa al CWD
-        // de esa unidad
+        // En Windows, una letra de unidad sin separador (ej. "C:") es relativa al
+        // directorio actual de esa unidad
         if (File.separatorChar == '\\'
                 && limpia.length() == 2
                 && Character.isLetter(limpia.charAt(0))
@@ -44,10 +44,7 @@ public final class ValidadorRuta {
         return limpia;
     }
 
-    /**
-     * Devuelve {@code user.home} validado y listable, o vacio si no esta definido o
-     * no es accesible. Nunca cae en la raiz del disco.
-     */
+    /** Devuelve la carpeta personal del usuario si es accesible; nunca cae en la raiz del disco. */
     public static Optional<Path> obtenerUserHomeValido() {
         String userHome = System.getProperty("user.home");
         if (userHome == null || userHome.isBlank()) {

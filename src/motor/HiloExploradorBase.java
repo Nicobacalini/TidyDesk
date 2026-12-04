@@ -176,7 +176,7 @@ public abstract class HiloExploradorBase implements Runnable {
             }
             completadoNormalmente = true;
         } catch (IOException | DirectoryIteratorException | SecurityException excepcion) {
-            // permisos denegados o errores de E/S, registra la carpeta sin detener el hilo
+            // Registra la carpeta ante permisos denegados o errores de E/S sin detener el hilo
             supervisor.registrarCarpetaInaccesible();
         }
 

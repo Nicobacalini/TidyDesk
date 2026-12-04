@@ -58,7 +58,7 @@ Usando carpeta de usuario: /home/nico
 Excluir carpetas de desarrollo y cache? (S/n): S
 Buscando duplicados en '/home/nico' (excluir ruido: si)...
 
-[Grupo 1] 2 copias | 18.98 MB c/u | recuperable: 18.98 MB | SHA-256: 7cc00156c6bc...
+[Grupo 1] 2 copias | 18.98 MB c/u | recuperable: 18.98 MB | SHA-256: 7cc00156c6bc4a8e910f2d3c4b5a69788e9d0c1b2a3f4e5d6c7b8a9f0e1d2c3b
   - /home/nico/Descargas/proyecto-a/lib/groovy.jar
   - /home/nico/Descargas/proyecto-b/lib/groovy.jar
 

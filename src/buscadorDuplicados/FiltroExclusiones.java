@@ -14,8 +14,9 @@ import motor.ValidadorRuta;
 
 /**
  * Filtro O(1) de exclusiones para podar carpetas de sistema, contenedores,
- * sandboxes, gestores de paquetes y dotfiles de usuario antes de apilarlas, y
- * descartar archivos vacios, temporales, metadatos del SO y placeholders en la nube.
+ * entornos aislados, gestores de paquetes y archivos ocultos de usuario antes de
+ * apilarlas, y descartar archivos vacios, temporales, metadatos del SO y
+ * marcadores en la nube.
  */
 public final class FiltroExclusiones {
 
@@ -33,14 +34,14 @@ public final class FiltroExclusiones {
             | DOS_FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
 
     private static final Set<String> NOMBRES_CARPETAS_EXCLUIDAS = Set.of(
-            // Dependencias JS/Node y bundlers frontend
+            // Dependencias JS/Node y empaquetadores web
             "node_modules", ".pnpm-store", ".npm", ".yarn", "bower_components",
             ".next", ".nuxt", ".turbo", ".svelte-kit", ".angular", ".parcel-cache",
             ".vite", ".astro", ".expo", ".bun", ".deno",
-            // Build, artefactos y gestores JVM/.NET/iOS
+            // Compilacion, artefactos y gestores JVM/.NET/iOS
             "target", "build", "dist", "out", "obj", ".gradle", ".m2", ".ivy2",
             ".sbt", ".coursier", ".nuget", ".dotnet", "deriveddata", "pods",
-            // Entornos y toolchains Python, Go, Rust, C++, PHP, Ruby, Dart
+            // Entornos y herramientas Python, Go, Rust, C++, PHP, Ruby, Dart
             "venv", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
             ".tox", "vendor", ".cargo", ".rustup", ".platformio", ".conda",
             ".pyenv", ".rbenv", ".asdf", ".sdkman", ".nvm", ".fnm", ".volta",
@@ -83,7 +84,7 @@ public final class FiltroExclusiones {
     };
 
     private static final List<Path> SUBRUTAS_USER_HOME_EXCLUIDAS = List.of(
-            // Linux / XDG / contenedores / sandboxes
+            // Linux / XDG / contenedores / entornos aislados
             Path.of("go", "pkg"),
             Path.of("snap"),
             Path.of("miniconda3"),
@@ -202,8 +203,8 @@ public final class FiltroExclusiones {
     }
 
     /**
-     * Evalua en Etapa 1 (sin syscalls adicionales) si un archivo regular debe
-     * descartarse antes de agruparlo por tamano.
+     * Evalua usando solo los atributos ya leidos (sin llamadas al sistema
+     * adicionales) si un archivo regular debe descartarse antes de agruparlo.
      */
     public boolean esArchivoExcluido(Path archivo, BasicFileAttributes attrs) {
         if (archivo == null || attrs == null) {
@@ -239,9 +240,9 @@ public final class FiltroExclusiones {
     }
 
     /**
-     * Verifica en Windows (mediante {@code dos:attributes}) si un candidato con
-     * tamano repetido es un placeholder sin datos locales (OneDrive Files On-Demand),
-     * evitando disparar descargas al abrirlo en Etapas 2 y 3.
+     * Verifica en Windows mediante atributos DOS si un candidato con tamano
+     * repetido es un marcador sin datos locales (OneDrive Files On-Demand),
+     * evitando descargas automaticas al leer su contenido.
      */
     public boolean esPlaceholderNube(Path archivo) {
         if (!ES_WINDOWS || !vistaDosSoportada || archivo == null) {
