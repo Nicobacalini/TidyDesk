@@ -50,12 +50,15 @@ public final class BuscadorDuplicadosTest {
                         falsoEmpate[20 * 1024] = (byte) 'Z';
                         Files.write(temp.resolve("falso.bin"), falsoEmpate);
 
-                        // Hard link POSIX sobre archivo unico (no debe generar grupo)
+                        // Hard link POSIX sobre archivo unico (no debe generar grupo cuando el SO expone fileKey)
                         Path unicoHard = Files.writeString(temp.resolve("hard-orig.txt"), "solo-un-inode-real");
-                        try {
-                            Files.createLink(sub.resolve("hard-link.txt"), unicoHard);
-                        } catch (UnsupportedOperationException | SecurityException | IOException ignorada) {
-                            // Opcional segun soporte del SO
+                        Object fk = Files.readAttributes(unicoHard, BasicFileAttributes.class).fileKey();
+                        if (fk != null) {
+                            try {
+                                Files.createLink(sub.resolve("hard-link.txt"), unicoHard);
+                            } catch (UnsupportedOperationException | SecurityException | IOException ignorada) {
+                                // Opcional segun soporte del SO
+                            }
                         }
 
                         ConfiguracionDuplicados config = ConfiguracionDuplicados.paraRuta(temp.toString(), true);
@@ -85,8 +88,7 @@ public final class BuscadorDuplicadosTest {
                         Pruebas.afirmar(res.candidatosEtapa2() == 4L,
                                 "Solo los 4 archivos grandes deben pasar por Etapa 2");
 
-                        // Verificar si el SO soporta fileKey para asegurar deduplicacion de hard links
-                        Object fk = Files.readAttributes(unicoHard, BasicFileAttributes.class).fileKey();
+                        // Verificar deduplicacion de hard links cuando el SO expone fileKey (POSIX)
                         if (fk != null) {
                             Pruebas.afirmar(res.grupos().stream()
                                     .noneMatch(g -> g.rutas().contains(unicoHard)),
