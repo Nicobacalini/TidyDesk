@@ -1,9 +1,8 @@
 package buscadorArchivo;
 
+import java.nio.file.Path;
 import motor.SupervisorExploracion;
 import motor.ValidadorRuta;
-
-import java.nio.file.Path;
 
 /**
  * Fachada que coordina la ejecucion multihilo de una busqueda local de
@@ -12,51 +11,29 @@ import java.nio.file.Path;
 public class BuscadorLocal {
 
     /**
-     * Valida la ruta inicial, lanza los hilos y devuelve el resultado de la
-     * busqueda.
+     * Valida la ruta inicial, lanza los hilos sin excluir carpetas de ruido y
+     * devuelve el resultado de la busqueda.
      */
     public ResultadoBusqueda ejecutar(String archivoBuscado, String rutaInicialStr) {
+        return ejecutar(archivoBuscado, rutaInicialStr, false);
+    }
+
+    /**
+     * Valida la ruta inicial, ejecuta los trabajadores mediante el supervisor
+     * y devuelve el resultado de la busqueda.
+     */
+    public ResultadoBusqueda ejecutar(
+            String archivoBuscado, String rutaInicialStr, boolean excluirCarpetasRuido) {
         TableroBusqueda tablero = new TableroBusqueda(archivoBuscado);
         Path rutaInicial = ValidadorRuta.validarCarpeta(rutaInicialStr);
+        FiltroRutasBusqueda filtro = new FiltroRutasBusqueda(excluirCarpetasRuido);
 
-        int numHilos = Runtime.getRuntime().availableProcessors();
-
+        int numHilos = Math.max(1, Runtime.getRuntime().availableProcessors());
         SupervisorExploracion supervisor = new SupervisorExploracion(numHilos);
-        supervisor.encolar(rutaInicial);
-
-        Thread[] hilos = new Thread[numHilos];
-        for (int i = 0; i < numHilos; i++) {
-            hilos[i] = new Thread(new HiloTrabajadorBuscador(supervisor, tablero),
-                    ("HiloTrabajadorBuscador-" + (i + 1)));
-        }
 
         long tiempoInicio = System.currentTimeMillis();
-
-        for (Thread hilo : hilos) {
-            hilo.start();
-        }
-
-        boolean interrumpido = false;
-        for (Thread hilo : hilos) {
-            while (true) {
-                try {
-                    hilo.join();
-                    break;
-                } catch (InterruptedException excepcion) {
-                    if (!interrumpido) {
-                        interrumpido = true;
-                        supervisor.abortar();
-                        for (Thread t : hilos) {
-                            t.interrupt();
-                        }
-                    }
-                }
-            }
-        }
-        if (interrumpido) {
-            Thread.currentThread().interrupt();
-        }
-
+        supervisor.ejecutarConTrabajadores(
+                rutaInicial, idx -> new HiloTrabajadorBuscador(supervisor, tablero, filtro));
         long tiempoFin = System.currentTimeMillis();
 
         return new ResultadoBusqueda(

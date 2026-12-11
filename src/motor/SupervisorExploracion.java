@@ -1,10 +1,14 @@
 package motor;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
 
 /**
  * Coordina el robo de trabajo entre hilos exploradores usando una cola por
@@ -30,7 +34,7 @@ public class SupervisorExploracion {
     /** Inicializa el supervisor creando una cola vacia para cada trabajador. */
 
     // Java no permite arrays genericos
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public SupervisorExploracion(int totalHilos) {
         if (totalHilos <= 0) {
             throw new IllegalArgumentException("El total de hilos debe ser mayor a 0: " + totalHilos);
@@ -59,6 +63,58 @@ public class SupervisorExploracion {
     /** Guarda la carpeta inicial en la primera cola antes de arrancar los hilos. */
     public void encolar(Path carpetaInicial) {
         colasDeHilos[0].push(carpetaInicial);
+    }
+
+    /**
+     * Encola la ruta inicial, crea y arranca todos los trabajadores, espera su
+     * finalizacion y propaga limpiamente interrupciones del hilo coordinador.
+     */
+    public <T extends HiloExploradorBase> List<T> ejecutarConTrabajadores(
+            Path rutaInicial, IntFunction<T> fabrica) {
+        Objects.requireNonNull(rutaInicial, "La ruta inicial no puede ser nula.");
+        Objects.requireNonNull(fabrica, "La fabrica de trabajadores no puede ser nula.");
+
+        encolar(rutaInicial);
+
+        List<T> trabajadores = new ArrayList<>(totalHilos);
+        Thread[] hilos = new Thread[totalHilos];
+        for (int i = 0; i < totalHilos; i++) {
+            T trabajador = Objects.requireNonNull(
+                    fabrica.apply(i), "La fabrica no puede devolver trabajadores nulos.");
+            trabajadores.add(trabajador);
+            String nombreBase = trabajador.getClass().getSimpleName();
+            if (nombreBase.isEmpty()) {
+                nombreBase = "HiloExplorador";
+            }
+            hilos[i] = new Thread(trabajador, nombreBase + "-" + (i + 1));
+        }
+
+        for (Thread hilo : hilos) {
+            hilo.start();
+        }
+
+        boolean interrumpido = false;
+        for (Thread hilo : hilos) {
+            while (true) {
+                try {
+                    hilo.join();
+                    break;
+                } catch (InterruptedException excepcion) {
+                    if (!interrumpido) {
+                        interrumpido = true;
+                        abortar();
+                        for (Thread t : hilos) {
+                            t.interrupt();
+                        }
+                    }
+                }
+            }
+        }
+        if (interrumpido) {
+            Thread.currentThread().interrupt();
+        }
+
+        return List.copyOf(trabajadores);
     }
 
     /**

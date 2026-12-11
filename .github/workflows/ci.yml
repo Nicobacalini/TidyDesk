@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.os }} / JDK ${{ matrix.java }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        java: ["17", "21"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Compile production sources
+        shell: bash
+        run: |
+          mkdir -p build/main
+          find src -name '*.java' | sort > build/src-files.txt
+          javac -encoding UTF-8 -Xlint:all -d build/main @build/src-files.txt
+
+      - name: Compile and run automated tests
+        shell: bash
+        run: |
+          mkdir -p build/test
+          find test -name '*.java' | sort > build/test-files.txt
+          javac -encoding UTF-8 -Xlint:all -d build/test @build/src-files.txt @build/test-files.txt
+          java -ea -Xmx512m -cp build/test EjecutorPruebas
+
+      - name: Smoke test CLI entrypoint
+        shell: bash
+        run: |
+          printf "0\n" | java -cp build/main Main
