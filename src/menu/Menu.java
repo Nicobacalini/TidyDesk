@@ -148,9 +148,10 @@ public class Menu {
         boolean excluirRuido = !(respuestaExclusion.equals("n") || respuestaExclusion.equals("no"));
 
         try {
+            Path carpetaValidada = ValidadorRuta.validarCarpeta(rutaInicial);
             System.out.printf("Buscando '%s' en '%s' (excluir ruido: %s)...%n%n",
-                    nombreArchivo, rutaInicial, excluirRuido ? "si" : "no");
-            ResultadoBusqueda resultado = buscador.ejecutar(nombreArchivo, rutaInicial, excluirRuido);
+                    nombreArchivo, carpetaValidada, excluirRuido ? "si" : "no");
+            ResultadoBusqueda resultado = buscador.ejecutar(nombreArchivo, carpetaValidada.toString(), excluirRuido);
             mostrarResultados(resultado);
         } catch (IllegalArgumentException excepcion) {
             System.err.println("Error: " + excepcion.getMessage());

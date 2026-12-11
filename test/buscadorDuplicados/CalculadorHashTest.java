@@ -15,7 +15,7 @@ public final class CalculadorHashTest {
     public static void ejecutarTodas() {
         System.out.println("Suite: CalculadorHashTest");
 
-        Pruebas.caso("hash parcial distingue archivos > 32 KB con igual cabecera de 4 KB y distinto final", () -> {
+        Pruebas.caso("hash parcial distingue archivos > 16 KB con igual cabecera de 4 KB y distinto final", () -> {
             Path temp = Files.createTempDirectory("tidydesk-hash-parcial-");
             try {
                 byte[] base = new byte[40 * 1024];
@@ -37,7 +37,7 @@ public final class CalculadorHashTest {
             }
         });
 
-        Pruebas.caso("archivos > 32 KB con igual inicio y fin pero distinto centro empatan en Etapa 2 y se separan en Etapa 3",
+        Pruebas.caso("archivos > 16 KB con igual inicio y fin pero distinto centro empatan en Etapa 2 y se separan en Etapa 3",
                 () -> {
                     Path temp = Files.createTempDirectory("tidydesk-hash-centro-");
                     try {

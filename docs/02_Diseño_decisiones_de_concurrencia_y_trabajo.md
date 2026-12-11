@@ -76,7 +76,7 @@ En la Etapa 1 de `BuscadorDuplicados` el patrón cambia por completo: **todo arc
 
 Durante las Etapas 2 y 3 de `BuscadorDuplicados`, crear un `byte[65536]`, un `ByteBuffer` y una instancia de `MessageDigest.getInstance("SHA-256")` por cada archivo generaría cientos de megabytes de basura efímera en el Heap.
 
-* **Reutilización por hilo trabajador de E/S**: `CalculadorHash` agrupa en un registro interno `RecursosHilo` el `MessageDigest`, un `ByteBuffer` de `4 KB` y un `byte[]` de `64 KB` dentro de un `ThreadLocal<RecursosHilo>`.
+* **Reutilización por hilo trabajador de E/S**: `CalculadorHash` agrupa en una clase interna `RecursosHilo` el `MessageDigest`, un `ByteBuffer` de `4 KB` y un `byte[]` de `64 KB` dentro de un `ThreadLocal<RecursosHilo>`.
 * **Liberación determinista al apagar el pool**: Para no retener memoria tras finalizar la corrida, el `ThreadFactory` de `BuscadorDuplicados` envuelve la ejecución de cada hilo del pool en un bloque `try / finally` que invoca `CalculadorHash.limpiarRecursosHilo()` (`RECURSOS_LOCALES.remove()`) apenas el trabajador termina.
 
 ---

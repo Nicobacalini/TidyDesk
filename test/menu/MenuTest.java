@@ -9,7 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import soporte.Pruebas;
 
-/** Pruebas unitarias y de flujo de consola para Menu (opcion 2). */
+/** Pruebas unitarias y de flujo de consola para Menu (opciones 1 y 2). */
 public final class MenuTest {
 
     private MenuTest() {

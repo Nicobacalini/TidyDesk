@@ -101,7 +101,7 @@ TidyDesk/
 │       ├── GrupoDuplicados.java           # Record de grupo confirmado y espacio recuperable
 │       ├── HiloRecolectorTamano.java      # Trabajador Etapa 1 sin contención + deduplicación fileKey
 │       └── ResultadoDuplicados.java       # Record con métricas del embudo y grupos ordenados por impacto
-└── test/                            # Suite automatizada sin dependencias externas (43 pruebas)
+└── test/                            # Suite automatizada sin dependencias externas (46 pruebas)
     ├── EjecutorPruebas.java         # Punto de entrada de pruebas (javac / java -ea)
     ├── soporte/Pruebas.java         # Aserciones y limpieza recursiva de temporales
     ├── motor/                       # Pruebas de hooks, supervisor y validación de rutas

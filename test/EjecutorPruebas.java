@@ -1,4 +1,5 @@
 import buscadorArchivo.BuscadorLocalTest;
+import buscadorArchivo.FiltroRutasBusquedaTest;
 import buscadorDuplicados.BuscadorDuplicadosTest;
 import buscadorDuplicados.CalculadorHashTest;
 import buscadorDuplicados.ConfiguracionDuplicadosTest;
@@ -21,6 +22,7 @@ public final class EjecutorPruebas {
         ValidadorRutaTest.ejecutarTodas();
         HiloExploradorBaseTest.ejecutarTodas();
         SupervisorExploracionTest.ejecutarTodas();
+        FiltroRutasBusquedaTest.ejecutarTodas();
         BuscadorLocalTest.ejecutarTodas();
         ConfiguracionDuplicadosTest.ejecutarTodas();
         FiltroExclusionesTest.ejecutarTodas();

@@ -38,14 +38,14 @@ public final class BuscadorDuplicadosTest {
                         Path chico1 = Files.write(temp.resolve("c1.txt"), chico);
                         Path chico2 = Files.write(sub.resolve("c2.txt"), chico);
 
-                        // Duplicado grande (> 32 KB -> Etapa 2 y Etapa 3)
+                        // Duplicado grande (> 16 KB -> Etapa 2 y Etapa 3)
                         byte[] grande = new byte[40 * 1024];
                         Arrays.fill(grande, (byte) 'G');
                         Path grande1 = Files.write(temp.resolve("g1.bin"), grande);
                         Path grande2 = Files.write(sub.resolve("g2.bin"), grande);
                         Path grande3 = Files.write(sub.resolve("g3.bin"), grande);
 
-                        // Falso empate cabeza+cola (> 32 KB, distinto centro)
+                        // Falso empate cabeza+cola (> 16 KB, distinto centro)
                         byte[] falsoEmpate = grande.clone();
                         falsoEmpate[20 * 1024] = (byte) 'Z';
                         Files.write(temp.resolve("falso.bin"), falsoEmpate);

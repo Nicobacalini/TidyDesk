@@ -1,3 +1,9 @@
 docs/planes
 build/
 bin/
+*.class
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml

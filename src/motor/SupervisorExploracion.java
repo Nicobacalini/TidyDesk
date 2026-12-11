@@ -34,7 +34,7 @@ public class SupervisorExploracion {
     /** Inicializa el supervisor creando una cola vacia para cada trabajador. */
 
     // Java no permite arrays genericos
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public SupervisorExploracion(int totalHilos) {
         if (totalHilos <= 0) {
             throw new IllegalArgumentException("El total de hilos debe ser mayor a 0: " + totalHilos);
